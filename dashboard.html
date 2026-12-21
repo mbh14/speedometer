@@ -931,6 +931,15 @@
         <span>Display</span>
         <span id="wakeStatus">Off</span>
       </div>
+      <div class="card-label"><span>Match vehicle speed</span></div>
+      <label for="speedOffsetInput" style="display:block;font-size:13px;color:#cbd5e1">Speed offset (km/h)</label>
+      <input class="text-input" id="speedOffsetInput" type="number" inputmode="decimal" min="-20" max="20" step="0.1" value="0" style="width:100%;margin:8px 0 12px" />
+      <label for="speedPercentInput" style="display:block;font-size:13px;color:#cbd5e1">Speed correction (%)</label>
+      <input class="text-input" id="speedPercentInput" type="number" inputmode="decimal" min="-20" max="20" step="0.1" value="0" style="width:100%;margin:8px 0 12px" />
+      <button class="action-btn primary" id="speedCalibrationSaveBtn" type="button">Apply speed adjustment</button>
+      <button class="action-btn" id="speedCalibrationResetBtn" type="button">Reset speed adjustment</button>
+      <p id="speedCalibrationPreview" class="gps-meta" aria-live="polite"></p>
+      <p class="gps-meta" style="margin-bottom:16px">Vehicle GPS only. Display = GPS × (1 + correction ÷ 100) + offset. Zero remains zero. Distance and trip averages use original GPS data. Compare steady speeds with a passenger; adjust while parked.</p>
       <button class="action-btn" id="scaleModeBtn" type="button">Scale: Adaptive</button>
       <label for="topSpeedInput" style="display:block;margin-top:12px;font-size:13px;color:#cbd5e1">Top speed (km/h)</label>
       <div class="calibrate-row">
@@ -1009,6 +1018,8 @@
         tripMeters: 0,
         activeTrip: "A",
         trips: { A: { meters: 0, seconds: 0 }, B: { meters: 0, seconds: 0 } },
+        speedOffset: 0,
+        speedPercent: 0,
         scaleMode: "adaptive",
         topSpeeds: { vehicle: 240, walking: 25 },
         theme: "day",
@@ -1022,6 +1033,8 @@
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
         if (saved && typeof saved === "object") {
           if (typeof saved.showDecimal === 'boolean') state.showDecimal = saved.showDecimal;
+          if (Number.isFinite(saved.speedOffset) && Math.abs(saved.speedOffset) <= 20) state.speedOffset = saved.speedOffset;
+          if (Number.isFinite(saved.speedPercent) && Math.abs(saved.speedPercent) <= 20) state.speedPercent = saved.speedPercent;
           if (saved.scaleMode === 'fixed' || saved.scaleMode === 'adaptive') state.scaleMode = saved.scaleMode;
           for (const mode of ['vehicle','walking']) { const max = saved.topSpeeds?.[mode]; if (Number.isFinite(max) && max >= (mode === 'vehicle' ? 20 : 5) && max <= (mode === 'vehicle' ? 400 : 50)) state.topSpeeds[mode] = Math.round(max); }
           if (saved.theme === 'day' || saved.theme === 'night') state.theme = saved.theme;
@@ -1337,8 +1350,21 @@
         return '<svg class="speed-digit' + (small ? ' decimal-digit' : '') + '" viewBox="0 0 20 47" aria-hidden="true">' +
           Object.entries(segmentShapes).map(([key,points]) => '<polygon class="speed-segment' + (segmentDigits[number].includes(key) ? ' lit' : '') + '" points="' + points + '"/>').join('') + '</svg>';
       }
+      function adjustedSpeed(raw, offset, percent) {
+        if (!Number.isFinite(raw) || raw <= 0) return 0;
+        return Math.min(999.9, Math.max(0, raw * (1 + percent / 100) + offset));
+      }
+      function displaySpeedKmh() {
+        return watchId !== null && state.mode === 'vehicle'
+          ? adjustedSpeed(currentSpeedKmh, state.speedOffset, state.speedPercent)
+          : currentSpeedKmh;
+      }
+      function syncSpeedCalibration() {
+        el('speedOffsetInput').value = state.speedOffset;
+        el('speedPercentInput').value = state.speedPercent;
+      }
       function renderSpeed() {
-        const speed = Math.min(999.9, Math.max(0, currentSpeedKmh));
+        const speed = Math.min(999.9, Math.max(0, displaySpeedKmh()));
         const text = state.showDecimal ? speed.toFixed(1) : Math.min(999, Math.round(speed)).toString();
         const whole = text.split('.')[0].padStart(3, '0');
         const key = text + ':' + state.showDecimal;
@@ -1391,12 +1417,17 @@
       }
       function render() {
         applyLighting();
-        updateAdaptiveScale(currentSpeedKmh);
-        const clamped = Math.max(0, Math.min(currentScaleMax, currentSpeedKmh));
+        const displayedSpeed = displaySpeedKmh();
+        updateAdaptiveScale(displayedSpeed);
+        const clamped = Math.max(0, Math.min(currentScaleMax, displayedSpeed));
         const angle = -135 + (clamped / currentScaleMax) * SWEEP_DEG;
         if (!sweepActive) needleGroup.style.transform = `rotate(${angle.toFixed(2)}deg)`;
 
         const spdText = currentSpeedKmh.toFixed(1);
+        const active = watchId !== null && state.mode === 'vehicle';
+        el('speedCalibrationPreview').textContent = active
+          ? 'GPS ' + currentSpeedKmh.toFixed(1) + ' → Display ' + displayedSpeed.toFixed(1) + ' km/h'
+          : 'Saved: ' + (state.speedOffset >= 0 ? '+' : '') + state.speedOffset + ' km/h, ' + (state.speedPercent >= 0 ? '+' : '') + state.speedPercent + '% · applies to vehicle GPS';
         renderSpeed();
         sliderReadout.textContent = `${spdText} km/h`;
         if (!sweepActive) {
@@ -1756,6 +1787,20 @@
         showToast(`ODO calibrated to ${state.odoMeters} m`);
       });
 
+      el('speedCalibrationSaveBtn').addEventListener('click', () => {
+        const offsetText = el('speedOffsetInput').value.trim(), percentText = el('speedPercentInput').value.trim();
+        const offset = Number(offsetText), percent = Number(percentText);
+        if (!offsetText || !percentText || !Number.isFinite(offset) || !Number.isFinite(percent) || Math.abs(offset) > 20 || Math.abs(percent) > 20) {
+          showToast('Enter an offset and percentage between −20 and +20'); return;
+        }
+        state.speedOffset = Math.round(offset * 10) / 10;
+        state.speedPercent = Math.round(percent * 10) / 10;
+        resetScaleDecrease(); saveState(); syncSpeedCalibration(); render(); showToast('Speed adjustment saved');
+      });
+      el('speedCalibrationResetBtn').addEventListener('click', () => {
+        state.speedOffset = 0; state.speedPercent = 0;
+        resetScaleDecrease(); saveState(); syncSpeedCalibration(); render(); showToast('Original GPS speed restored');
+      });
       el('scaleModeBtn').addEventListener('click', () => { state.scaleMode = state.scaleMode === 'adaptive' ? 'fixed' : 'adaptive'; resetSelectedScale(); });
       function applyTopSpeed() {
         const value = Number(el('topSpeedInput').value);
@@ -1782,6 +1827,7 @@
         }
       });
 
+      syncSpeedCalibration();
       buildMachinedGrooves();
       applyModeUI();
       buildDial(currentScaleMax);

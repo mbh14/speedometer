@@ -4,6 +4,12 @@
 
 An Expo Android app featuring a classic analog speedometer, rolling odometer and Trip A/B meters, and adjustable instrument lighting.
 
+## Open the web app
+
+Use [Speedometer](https://mbh14.github.io/speedometer/) directly in your phone browser. Allow location permission for GPS tracking. You can add it to your home screen from your browser menu. Keep the screen open while tracking. Browser data is stored separately from the Expo app.
+
+GitHub Pages serves `index.html` from `main` at `/` (repository root). After editing the dashboard, run `npm run build:web` and `node embed.cjs` before publishing.
+
 ## Run on your phone
 
 1. Install Node.js and Expo Go (matching Expo SDK 58).
