@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Speedometer",
+    "slug": "Speedometer",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/speedometer-icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/speedometer-adaptive.png",
+        "backgroundColor": "#070909"
+      },
+      "package": "app.analogspeedometer.mobile"
+    },
+    "web": {
+      "favicon": "./assets/speedometer-favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Speedometer to measure speed and distance while open."
+        }
+      ]
+    ],
+    "githubUrl": "https://github.com/mbh14/speedometer"
+  }
+}
