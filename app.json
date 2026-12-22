@@ -14,7 +14,11 @@
         "foregroundImage": "./assets/speedometer-adaptive.png",
         "backgroundColor": "#070909"
       },
-      "package": "app.analogspeedometer.mobile"
+      "package": "app.analogspeedometer.mobile",
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
     },
     "web": {
       "favicon": "./assets/speedometer-favicon.png"
@@ -25,8 +29,14 @@
         {
           "locationWhenInUsePermission": "Allow Speedometer to measure speed and distance while open."
         }
-      ]
+      ],
+      "expo-sharing"
     ],
-    "githubUrl": "https://github.com/mbh14/speedometer"
+    "githubUrl": "https://github.com/mbh14/speedometer",
+    "extra": {
+      "eas": {
+        "projectId": "648dd600-4e20-4881-9147-d980dfe64df8"
+      }
+    }
   }
 }

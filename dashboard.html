@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Analog Speedometer &amp; Odometer</title>
   <style>
     :root {
@@ -382,7 +382,7 @@
     #needleGroup {
       transform-origin: 200px 200px;
       transform: rotate(-135deg);
-      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform var(--needle-duration, 140ms) cubic-bezier(0.25, 0.6, 0.35, 1);
       will-change: transform;
     }
 
@@ -705,16 +705,238 @@
     .dial-trip-lower .digit-strip { top: .2em; }
     .dial-trip-lower .digit-strip span { transform: scaleY(1.46); }
 
+    .accel-dial { position:absolute; top:84%; left:50%; width:30%; height:14%; transform:translateX(-50%); z-index:14; color:#b7f5ff; pointer-events:none; }
+    .accel-dial svg { display:block; width:100%; height:100%; overflow:visible; }
+    .accel-dial text { fill:currentColor; font:700 9px system-ui; text-anchor:middle; }
+    .accel-dial path { fill:none; stroke:currentColor; stroke-width:1; opacity:.55; }
+    #accelNeedle { transform-origin:60px 41px; transition:transform 250ms ease-out; }
+    body.night .accel-dial { color:var(--led); }
+    @media (prefers-reduced-motion:reduce) { #accelNeedle { transition:none; } }
+    .settings-section > summary { cursor: pointer; min-height: 36px; padding: 8px 0; font-weight: 700; }
+    .settings-section > summary::marker { color: var(--led); }
+    .settings-section[open] > summary { border-bottom: 1px solid #334155; }
+    .settings-section-body { padding-top: 10px; }
+    #tripPanel, #tutorialPanel { margin:auto; width:min(360px, calc(100vw - 28px)); max-height:85dvh; padding:14px; border:1px solid #475569; border-radius:14px; background:#101827; color:#f1f5f9; }
+    #tripPanel::backdrop, #tutorialPanel::backdrop { background:#020617bb; }
+    .trip-panel-row { display:grid; grid-template-columns:1fr auto; align-items:center; gap:8px; margin-top:8px; }
+    .trip-panel-row[hidden] { display:none; }
+    .trip-panel-row button { min-height:44px; padding:8px; border:1px solid #475569; border-radius:8px; color:inherit; background:#1e293b; text-align:left; }
+    .trip-panel-row button[aria-pressed=true] { border-color:var(--led); }
+    .trip-detail-stats { grid-column:1 / -1; white-space:pre-line; line-height:1.45; padding-bottom:6px; }
+    .trip-panel-row small { display:block; color:#cbd5e1; margin-top:4px; }
+
+    #tutorialStep { color:#a9c4e0; font-size:12px; font-weight:700; margin:0; }
+    #tutorialHeading { margin:3px 0 7px; font-size:18px; line-height:1.2; }
+    #tutorialText { color:#f1f5f9; font-size:14px; line-height:1.4; margin:0; }
+    .tutorial-actions { display:flex; gap:6px; margin-top:10px; }
+    .tutorial-actions button { width:auto; flex:1; min-width:0; min-height:44px; margin:0; padding:6px; }
+    .tutorial-actions button[hidden] { display:none; }
+    #tutorialPanel { position:fixed; z-index:92; margin:0; width:min(318px, calc(100vw - 20px)); padding:11px 12px; overflow:auto; overscroll-behavior:contain; background:#101827; border-color:#6482a0; box-shadow:0 8px 24px #0009; }
+    #tourHighlight { position:fixed; z-index:91; border:2px solid var(--led); border-radius:10px; box-shadow:0 0 0 200vmax #020617aa; pointer-events:none; }
+    .tour-running #tripPanel { position:fixed; inset:12px 0 auto; margin:0 auto; z-index:90; max-height:45dvh; overflow:auto; }
+
+    .drawer {
+      --settings-edge: #35475b;
+      --settings-well: #0b141e;
+      width: min(92vw, 370px);
+      gap: 7px;
+      padding: max(12px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom));
+      background: radial-gradient(ellipse at top right,#243649 0%,transparent 62%),linear-gradient(155deg,#101b2a,#080e17 72%);
+      border-left: 1px solid #4b6074;
+      box-shadow: inset 1px 0 #ffffff10,-9px 0 25px #000a,-24px 0 72px #0007;
+      scrollbar-width: thin;
+      scrollbar-color: #486077 transparent;
+    }
+    body.night .drawer {
+      --settings-edge: #554332;
+      --settings-well: #16100c;
+      background: radial-gradient(ellipse at top right,#38291e 0%,transparent 64%),linear-gradient(155deg,#211911,#0e1016 75%);
+      border-left-color:#64503a;
+    }
+    .drawer > .drawer-header {
+      flex: 0 0 auto;
+      padding: 2px 3px 9px;
+      border-bottom-color: var(--settings-edge);
+      margin-bottom: 3px;
+    }
+    .drawer .drawer-title { font-size: 21px; font-weight: 750; letter-spacing: -.02em; text-shadow: 0 2px 6px #0009; }
+    .drawer .close-btn { width: 44px; height: 44px; border-color: var(--settings-edge); background: linear-gradient(#2b3949,#131e2b); box-shadow: inset 0 1px #ffffff1a,0 2px 4px #0008; }
+    .drawer .settings-section {
+      display: block;
+      flex: 0 0 auto;
+      padding: 0;
+      border-radius: 10px;
+      border: 1px solid var(--settings-edge);
+      background: linear-gradient(180deg,#26374a,#162332);
+      box-shadow: inset 0 1px #ffffff22, inset 0 -1px #0008, 0 2px 4px #0008;
+    }
+    body.night .drawer .settings-section { --section-accent: var(--led) !important; background:linear-gradient(#382e27,#221c18); }
+    .drawer .settings-section > summary {
+      display:flex;
+      align-items:center;
+      gap:10px;
+      min-height:44px;
+      margin:0;
+      padding:8px 10px;
+      list-style:none;
+      color:#f0f5fa;
+      font-size:14px;
+      line-height:1.25;
+      text-shadow: 0 1px 2px #000a;
+    }
+    .drawer .settings-section > summary::-webkit-details-marker { display:none; }
+    .drawer .settings-section > summary::before {
+      content:'';
+      flex:0 0 4px;
+      height:17px;
+      border-radius:4px;
+      background:var(--section-accent);
+      box-shadow:0 0 7px color-mix(in srgb,var(--section-accent),transparent 65%), inset 0 1px #fffa;
+    }
+    .drawer .settings-section > summary::after {
+      content:'';
+      flex:0 0 7px;
+      height:7px;
+      margin-left:auto;
+      margin-right:3px;
+      border-right:2px solid var(--section-accent);
+      border-bottom:2px solid var(--section-accent);
+      transform:rotate(45deg) translateY(-2px);
+    }
+    .drawer .settings-section[open] > summary { border-bottom:1px solid var(--settings-edge); }
+    .drawer .settings-section[open] > summary::after { transform:rotate(225deg); }
+    .drawer .settings-section:not([open]) > .settings-section-body { display:none; }
+    .drawer .settings-section-body {
+      padding:10px;
+      border-radius:0 0 9px 9px;
+      background:var(--settings-well);
+      box-shadow:inset 0 3px 8px #0007;
+    }
+    .drawer .settings-section-body > details {
+      border:1px solid var(--settings-edge);
+      border-radius:8px;
+      margin:9px 0;
+      padding:0 8px;
+      background:#ffffff08;
+    }
+    .drawer .settings-section-body > details > summary { cursor:pointer; min-height:38px; padding:9px 0; color:#e1ebf5; font-size:13px; }
+    .drawer .settings-section-body > details[open] { padding-bottom:9px; }
+    .drawer .action-btn,.drawer .mode-btn,.drawer .save-btn { min-height:44px; box-shadow:inset 0 1px #ffffff16,0 2px 3px #0006; }
+    .drawer .text-input { min-width:0; box-shadow:inset 0 2px 5px #0008; }
+    .drawer :is(summary,button,input):focus-visible { outline:2px solid var(--section-accent,#8dd9eb); outline-offset:-3px; }
+    @media (max-width:360px) {
+      .drawer { padding-left:9px; padding-right:9px; gap:6px; }
+      .drawer .settings-section > summary { font-size:13px; gap:8px; }
+    }
+
+    .help-search-label { display:block; font-size:13px; font-weight:700; margin:14px 0 6px; }
+    .help-search { width:100%; }
+    .help-topics { display:grid; gap:7px; margin-top:10px; }
+    .help-topics details { border:1px solid var(--settings-edge); border-radius:8px; padding:0 9px; background:#ffffff08; }
+    .help-topics details[hidden] { display:none; }
+    .help-topics summary { cursor:pointer; padding:10px 0; font-size:13px; font-weight:700; color:#f1f5f9; min-height:40px; }
+    .help-topics :is(p,li,dd), #helpNoResults { color:#cbd5e1; font-size:13px; line-height:1.55; }
+    .help-topics p,.help-topics ol,.help-topics dl,#helpNoResults { margin:0 0 10px; }
+    .help-topics ol { padding-left:19px; }
+    .help-topics dt { font-size:13px; font-weight:700; margin-top:7px; }
+    .bearing-readout {
+      --compass-light:#9de7f8; --compass-glow:#49c7e960;
+      position:fixed; z-index:27; top:calc(max(var(--edge-gap), env(safe-area-inset-top)) + 50px);
+      left:50%; transform:translateX(-50%); pointer-events:none;
+      display:flex; align-items:center; gap:8px; padding:3px 10px 3px 4px;
+      border:1px solid #526779; border-radius:25px;
+      background:linear-gradient(165deg,#334457,#141f2d 48%,#0a111c);
+      box-shadow:inset 0 1px #ffffff35,inset 0 -2px 4px #0009,0 4px 10px #000a;
+      color:var(--compass-light); font-variant-numeric:tabular-nums;
+    }
+    .compass-dial {
+      position:relative; width:40px; height:40px; flex:none; border-radius:50%; overflow:hidden;
+      border:1px solid #546679; background:radial-gradient(circle,#25374a,#080e17 72%);
+      box-shadow:inset 0 1px 4px #000,0 1px 1px #ffffff20;
+    }
+    .compass-ring { position:absolute; inset:2px; border-radius:50%; transition:transform 650ms cubic-bezier(.22,.65,.35,1); }
+    .compass-ring::before {
+      content:''; position:absolute; inset:0; border-radius:50%;
+      background:repeating-conic-gradient(var(--compass-light) 0deg 2deg,transparent 2deg 15deg);
+      mask-image:radial-gradient(transparent 61%,#000 63%); opacity:.58;
+    }
+    .compass-ring span { position:absolute; font:700 7px/1 system-ui; text-shadow:0 0 4px var(--compass-glow); }
+    .compass-n { top:5px; left:50%; transform:translateX(-50%); color:#ff867a; }
+    .compass-e { right:5px; top:50%; transform:translateY(-50%); }
+    .compass-s { bottom:5px; left:50%; transform:translateX(-50%); }
+    .compass-w { left:5px; top:50%; transform:translateY(-50%); }
+    .compass-pointer {
+      position:absolute; z-index:1; top:1px; left:50%; width:7px; height:6px; transform:translateX(-50%);
+      background:#ff675e; clip-path:polygon(0 0,100% 0,50% 100%); filter:drop-shadow(0 0 2px #ff433c);
+    }
+    .compass-dial::after {
+      content:''; position:absolute; inset:4px; border-radius:50%;
+      background:linear-gradient(145deg,#ffffff24,transparent 44%); pointer-events:none;
+    }
+    .compass-values { display:grid; width:46px; flex:0 0 46px; justify-items:center; line-height:1.05; text-shadow:0 0 6px var(--compass-glow); }
+    #compassDirection { font:800 11px/1 system-ui; letter-spacing:.1em; }
+    #compassDegrees { width:4ch; text-align:center; font:700 16px/1.1 ui-monospace,monospace; font-variant-numeric:tabular-nums; }
+    .bearing-readout[data-fix="false"] .compass-ring { opacity:.35; }
+    .bearing-readout[data-fix="false"] .compass-values { color:#aebccd; text-shadow:none; }
+    body.night .bearing-readout { --compass-light:var(--led); --compass-glow:var(--led-soft); border-color:#66523d; background:linear-gradient(165deg,#3c2d21,#19130f 55%,#0c0a09); }
+    body.night .compass-dial { border-color:#645139; background:radial-gradient(circle,#2e2418,#0b0806 72%); }
+    @media (prefers-reduced-motion:reduce) { .compass-ring { transition:none; } }
+    #tripHistory { margin-top:12px; }
+    #tripHistory > summary { padding:10px 0; cursor:pointer; }
+    #tripHistoryRows p { margin:8px 0; color:#d4e0ed; font-size:13px; line-height:1.4; }
+    :is(button,summary,input):focus-visible { outline:2px solid #8dd9eb; outline-offset:2px; }
+    @media (prefers-reduced-motion:reduce) { * { transition:none !important; animation:none !important; } }
+    @media (max-height:440px) and (orientation:landscape) { .bearing-readout { left:auto; right:16px; transform:none; } }
+
+    /* Floating settings tray leaves the instrument cluster visible around it. */
+    .drawer-backdrop.open { background: #02061738; backdrop-filter:none; }
+    .drawer {
+      top: calc(max(10px, env(safe-area-inset-top)) + 46px);
+      right: max(8px, env(safe-area-inset-right));
+      bottom: auto;
+      width: min(76vw, 320px);
+      max-height: min(74dvh, calc(100dvh - 72px - env(safe-area-inset-bottom)));
+      padding: 8px;
+      gap: 5px;
+      border: 1px solid #607a917d;
+      border-radius: 15px;
+      background: linear-gradient(155deg,#26384bd9,#09111ec7);
+      backdrop-filter: blur(13px) saturate(130%);
+      -webkit-backdrop-filter: blur(13px) saturate(130%);
+      box-shadow: inset 0 1px #ffffff24, 0 12px 24px #0008, 0 3px 6px #0008;
+      transform: translateX(calc(100% + 24px));
+      overscroll-behavior:contain;
+    }
+    .drawer.open { transform: translateX(0); }
+    body.night .drawer { background:linear-gradient(155deg,#3c2e22d9,#100e13cf); border:1px solid #91745580; }
+    .drawer > .drawer-header { padding:0 2px 5px; margin:0; }
+    .drawer .drawer-title { font-size:18px; }
+    .drawer .close-btn { width:40px; height:40px; }
+    .drawer .settings-section { border-radius:8px; background:linear-gradient(#35495bd6,#152333c9); }
+    body.night .drawer .settings-section { background:linear-gradient(#483a2fd9,#211a17d0); }
+    .drawer .settings-section > summary { padding:6px 8px; gap:7px; font-size:13px; }
+    .drawer .settings-section-body { padding:8px; background:color-mix(in srgb,var(--settings-well),transparent 9%); }
+    @media (max-height:440px) and (orientation:landscape) {
+      .drawer { top:8px; max-height:calc(100dvh - 16px); width:min(49vw,320px); }
+    }
+
   </style>
 </head>
 <body>
   <div class="binnacle-hood" aria-hidden="true"></div>
 
-  <div class="status-pill" id="statusPill">
+  <button class="status-pill" id="statusPill" type="button" style="min-height:44px;cursor:pointer" aria-label="Start GPS">
     <span class="status-dot" id="statusDot"></span>
-    <span id="statusText">IDLE</span>
-  </div>
+    <span id="statusText" role="status">IDLE</span><span id="gpsDashboardAction">Start GPS</span>
+  </button>
 
+  <div id="bearingReadout" class="bearing-readout" role="img" data-fix="false" aria-label="GPS bearing unavailable">
+    <div class="compass-dial" aria-hidden="true">
+      <div class="compass-ring" id="compassRing"><span class="compass-n">N</span><span class="compass-e">E</span><span class="compass-s">S</span><span class="compass-w">W</span></div>
+      <div class="compass-pointer"></div>
+    </div>
+    <div class="compass-values" aria-hidden="true"><span id="compassDirection">—</span><span id="compassDegrees">–––°</span></div>
+  </div>
   <button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu">
     <span class="menu-line"></span>
     <span class="menu-line"></span>
@@ -812,6 +1034,16 @@
         </div>
       </div>
 
+      <div id="accelDial" class="accel-dial" role="img" aria-label="Acceleration: 0 meters per second squared">
+        <svg viewBox="0 0 120 57" aria-hidden="true">
+          <path d="M 32 33.5 A 29 29 0 0 1 88 33.5" />
+          <path id="accelTicks" />
+          <text id="accelMinLabel" x="22" y="38">−5</text><text x="60" y="10">0</text><text id="accelMaxLabel" x="98" y="38">+5</text>
+          <line id="accelNeedle" x1="60" y1="41" x2="60" y2="19" stroke="#ff5148" stroke-width="2.5" stroke-linecap="round" />
+          <circle cx="60" cy="41" r="3" fill="#ff5148" />
+          <text x="60" y="55">m/s²</text>
+        </svg>
+      </div>
       <!-- Layer 2 (TOPMOST, z-index: 20): 3D beveled needle & brushed-metal center cap -->
       <svg class="needle-overlay" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
         <defs>
@@ -862,10 +1094,31 @@
     </div>
   </main>
   <div class="trip-controls">
-    <button id="tripSwitchBtn" type="button" aria-label="Switch between Trip A and Trip B">Trip A ⇄</button>
+    <button id="openTripsBtn" type="button" aria-haspopup="dialog">Trips · A</button>
     <span id="tripAverage" aria-live="off">AVG 0.0 km/h</span>
-    <button id="tripResetScreenBtn" type="button">Reset Trip A</button>
+
   </div>
+
+  <dialog id="tripPanel" aria-labelledby="tripPanelTitle">
+    <div class="drawer-header">
+      <strong id="tripPanelTitle">Trip meters</strong>
+      <button id="closeTripsBtn" class="close-btn" type="button" aria-label="Close trips">&times;</button>
+    </div>
+    <p id="tripElevation" class="gps-meta"></p>
+    <div id="tripPanelRows"></div>
+    <details id="tripHistory"><summary>Saved trip history</summary><div id="tripHistoryRows"></div><button id="exportTripsBtn" class="action-btn" type="button">Export CSV</button></details>
+  </dialog>
+
+  <div id="tourHighlight" hidden aria-hidden="true"></div><section id="tutorialPanel" hidden aria-labelledby="tutorialHeading" aria-describedby="tutorialText">
+    <p id="tutorialStep" aria-live="polite"></p>
+    <h2 id="tutorialHeading" tabindex="-1"></h2>
+    <p id="tutorialText"></p>
+    <div class="tutorial-actions">
+      <button class="action-btn" id="tutorialSkipBtn" type="button">Skip</button>
+      <button class="action-btn" id="tutorialBackBtn" type="button">Back</button>
+      <button class="action-btn primary" id="tutorialNextBtn" type="button">Next</button>
+    </div>
+  </section>
 
   <!-- Slide-in Drawer Backdrop -->
   <div class="drawer-backdrop" id="drawerBackdrop"></div>
@@ -873,15 +1126,30 @@
   <!-- Slide-in 3-Line Menu Drawer -->
   <aside class="drawer" id="drawer" aria-label="Speedometer Controls">
     <div class="drawer-header">
-      <div class="drawer-title">Controls</div>
+      <div class="drawer-title">Settings</div>
       <button class="close-btn" id="closeDrawerBtn" type="button" aria-label="Close menu">&times;</button>
     </div>
 
-    <div class="control-card">
-      <div class="card-label">
-        <span>Mode</span>
-        <span id="drawerScaleLabel">0–60 km/h</span>
+    <details class="control-card settings-section" name="dashboard-settings" style="--section-accent:#6ed7df">
+      <summary>Live GPS</summary>
+      <div class="settings-section-body">
+      <span id="gpsAccLabel">Acc: --</span>
+      <details id="androidOverlaySettings" hidden>
+        <summary>Android floating display</summary>
+        <p class="gps-meta">Start here, then open Google Maps. Drag the readout to move it. Tap × to stop it. The overlay shows GPS speed and direction without counting trip distance.</p>
+        <button class="action-btn primary" id="startOverlayBtn" type="button">Start overlay</button>
+        <button class="action-btn" id="stopOverlayBtn" type="button">Stop overlay</button>
+        <p id="overlayStatus" class="gps-meta" role="status"></p>
+      </details>
+      <button class="action-btn primary" id="gpsToggleBtn" type="button">Start GPS Tracking</button>
+      <div class="gps-meta" id="gpsStatusMsg">GPS idle. Move outdoors for best accuracy.</div>
       </div>
+    </details>
+
+    <details class="control-card settings-section" name="dashboard-settings" style="--section-accent:#78a9ed">
+      <summary>Driving mode and speed scale</summary>
+      <div class="settings-section-body">
+      <span id="drawerScaleLabel">0–60 km/h</span>
       <div class="mode-switch">
         <button class="mode-btn active vehicle" id="modeVehicleBtn" type="button">Vehicle</button>
         <button class="mode-btn" id="modeWalkingBtn" type="button">Walking</button>
@@ -889,57 +1157,6 @@
       <div class="gps-meta" id="modeDesc">
         Starts at 0–60 km/h. Expands +20 at max−2 (58→80). Shrinks −20 after 10 seconds continuously below max−30 (&lt;50→60).
       </div>
-    </div>
-
-    <div class="control-card">
-      <div class="card-label">
-        <span>Live GPS</span>
-        <span id="gpsAccLabel">Acc: --</span>
-      </div>
-      <button class="action-btn primary" id="gpsToggleBtn" type="button">Start GPS Tracking</button>
-      <div class="gps-meta" id="gpsStatusMsg">GPS idle. Move outdoors for best accuracy.</div>
-    </div>
-
-    <div class="control-card">
-      <div class="card-label">
-        <span>Simulation</span>
-        <span id="simLabel">Demo Ready</span>
-      </div>
-      <button class="action-btn amber" id="demoToggleBtn" type="button">Start Demo Drive</button>
-      <div class="slider-wrap">
-        <div class="card-label">
-          <span>Test Speed Slider</span>
-          <span id="sliderReadout">0.0 km/h</span>
-        </div>
-        <input type="range" id="speedSlider" min="0" max="130" step="1" value="0" />
-      </div>
-    </div>
-
-    <div class="control-card">
-      <div class="card-label">
-        <span>Odometers (Meters)</span>
-      </div>
-      <button class="action-btn" id="resetTripBtn" type="button">Reset Trip Meter (0 m)</button>
-      <div class="calibrate-row">
-        <input class="text-input" id="calibrateInput" type="number" min="0" step="1" placeholder="Set ODO (m)" />
-        <button class="save-btn" id="calibrateSaveBtn" type="button">Calibrate</button>
-      </div>
-    </div>
-
-    <div class="control-card">
-      <div class="card-label">
-        <span>Display</span>
-        <span id="wakeStatus">Off</span>
-      </div>
-      <div class="card-label"><span>Match vehicle speed</span></div>
-      <label for="speedOffsetInput" style="display:block;font-size:13px;color:#cbd5e1">Speed offset (km/h)</label>
-      <input class="text-input" id="speedOffsetInput" type="number" inputmode="decimal" min="-20" max="20" step="0.1" value="0" style="width:100%;margin:8px 0 12px" />
-      <label for="speedPercentInput" style="display:block;font-size:13px;color:#cbd5e1">Speed correction (%)</label>
-      <input class="text-input" id="speedPercentInput" type="number" inputmode="decimal" min="-20" max="20" step="0.1" value="0" style="width:100%;margin:8px 0 12px" />
-      <button class="action-btn primary" id="speedCalibrationSaveBtn" type="button">Apply speed adjustment</button>
-      <button class="action-btn" id="speedCalibrationResetBtn" type="button">Reset speed adjustment</button>
-      <p id="speedCalibrationPreview" class="gps-meta" aria-live="polite"></p>
-      <p class="gps-meta" style="margin-bottom:16px">Vehicle GPS only. Display = GPS × (1 + correction ÷ 100) + offset. Zero remains zero. Distance and trip averages use original GPS data. Compare steady speeds with a passenger; adjust while parked.</p>
       <button class="action-btn" id="scaleModeBtn" type="button">Scale: Adaptive</button>
       <label for="topSpeedInput" style="display:block;margin-top:12px;font-size:13px;color:#cbd5e1">Top speed (km/h)</label>
       <div class="calibrate-row">
@@ -947,6 +1164,75 @@
         <button class="save-btn" id="topSpeedSaveBtn" type="button">Apply</button>
       </div>
       <p id="scaleHelp" style="font-size:12px;color:#94a3b8;margin:8px 0 14px;line-height:1.5">Adaptive expands up to your top speed. Fixed holds the selected scale.</p>
+      </div>
+    </details>
+
+    <details class="control-card settings-section" name="dashboard-settings" style="--section-accent:#7ad3af">
+      <summary>Trip and odometer</summary>
+      <div class="settings-section-body">
+      <button class="action-btn" id="resetTripBtn" type="button">Reset Trip Meter (0 m)</button>
+      <div class="calibrate-row">
+        <input class="text-input" id="calibrateInput" type="number" inputmode="decimal" min="0" step="0.1" aria-label="Set odometer (km)" placeholder="Set ODO (km)" />
+        <button class="save-btn" id="calibrateSaveBtn" type="button">Calibrate</button>
+      </div>
+      <details>
+        <summary>Distance calibration</summary>
+        <div class="lighting-controls">
+          <label for="knownDistanceInput">Known route distance</label>
+          <input class="text-input" id="knownDistanceInput" type="number" inputmode="decimal" min="0" step="any" />
+          <label for="recordedDistanceInput">Distance recorded by the app</label>
+          <input class="text-input" id="recordedDistanceInput" type="number" inputmode="decimal" min="0" step="any" />
+          <p class="gps-meta">Use the same unit for both. Record the route in Vehicle GPS mode with your current settings, then enter both distances. Applies to future distance.</p>
+          <button class="action-btn primary" id="applyDistanceFactorBtn" type="button">Calculate and apply</button>
+          <button class="action-btn" id="resetDistanceFactorBtn" type="button">Reset distance correction</button>
+          <p id="distanceFactorStatus" class="gps-meta" role="status"></p>
+        </div>
+      </details>
+      <button class="action-btn" id="distanceUnitBtn" type="button">Distance Unit: KM</button>
+      </div>
+    </details>
+
+    <details class="control-card settings-section" name="dashboard-settings" style="--section-accent:#f2bd72">
+      <summary>Match vehicle speed</summary>
+      <div class="settings-section-body">
+      <label for="speedOffsetInput" style="display:block;font-size:13px;color:#cbd5e1">Speed offset (km/h)</label>
+      <input class="text-input" id="speedOffsetInput" type="number" inputmode="decimal" min="-20" max="20" step="0.1" value="0" style="width:100%;margin:8px 0 12px" />
+      <label for="speedPercentInput" style="display:block;font-size:13px;color:#cbd5e1">Speed correction (%)</label>
+      <input class="text-input" id="speedPercentInput" type="number" inputmode="decimal" min="-20" max="20" step="0.1" value="0" style="width:100%;margin:8px 0 12px" />
+      <button class="action-btn primary" id="speedCalibrationSaveBtn" type="button">Apply speed adjustment</button>
+      <button class="action-btn" id="speedCalibrationResetBtn" type="button">Reset speed adjustment</button>
+      <details style="margin-top:12px">
+        <summary>Offset calculator</summary>
+        <div class="lighting-controls">
+          <label for="calculatorGpsSpeed">Raw GPS speed (km/h)</label>
+          <input class="text-input" id="calculatorGpsSpeed" type="number" inputmode="decimal" min="0.1" step="any" />
+          <label for="calculatorVehicleSpeed">Vehicle speedometer (km/h)</label>
+          <input class="text-input" id="calculatorVehicleSpeed" type="number" inputmode="decimal" min="0.1" step="any" />
+          <button class="action-btn primary" id="calculateOffsetBtn" type="button">Calculate and apply offset</button>
+          <p class="gps-meta" id="offsetCalculatorResult" role="status">Enter readings taken at the same steady speed. The calculation uses your saved percentage correction.</p>
+        </div>
+      </details>
+      <p id="speedCalibrationPreview" class="gps-meta" aria-live="polite"></p>
+      <p class="gps-meta" style="margin-bottom:16px">Vehicle GPS only. Display = GPS × (1 + correction ÷ 100) + offset. Zero remains zero. The adjustment also applies to new odometer and trip distance. Saved distances stay as recorded. Compare steady speeds with a passenger; adjust while parked.</p>
+      </div>
+    </details>
+
+    <details class="control-card settings-section" name="dashboard-settings" style="--section-accent:#ee867c">
+      <summary>Acceleration dial</summary>
+      <div class="settings-section-body">
+        <div class="lighting-controls">
+          <label for="accelMinInput">Braking limit (m/s²)</label>
+          <input class="text-input" id="accelMinInput" type="number" min="-20" max="-1" step="1" value="-5" />
+          <label for="accelMaxInput">Acceleration limit (m/s²)</label>
+          <input class="text-input" id="accelMaxInput" type="number" min="1" max="20" step="1" value="5" />
+          <button class="action-btn primary" id="accelRangeSaveBtn" type="button">Apply dial range</button>
+        </div>
+      </div>
+    </details>
+
+    <details class="control-card settings-section" name="dashboard-settings" style="--section-accent:#bea7f2">
+      <summary>Display and lighting</summary>
+      <div class="settings-section-body">
       <button class="action-btn" id="themeToggleBtn" type="button" aria-pressed="false">Theme: Day</button>
       <div class="lighting-controls">
         <label for="brightnessSlider">Display brightness <output id="brightnessValue">85%</output></label>
@@ -960,10 +1246,86 @@
           <button type="button" data-led="#8bd9ff" style="--swatch:#8bd9ff" aria-label="Ice blue"></button>
         </div>
       </div>
-      <button class="action-btn" id="distanceUnitBtn" type="button">Distance Unit: KM</button>
+      <span id="wakeStatus">Off</span>
       <button class="action-btn" id="decimalToggleBtn" type="button" aria-pressed="true">Speed Decimal: ON</button>
       <button class="action-btn" id="wakeToggleBtn" type="button">Keep Screen Awake: OFF</button>
-    </div>
+      </div>
+    </details>
+
+    <details class="control-card settings-section" name="dashboard-settings" style="--section-accent:#edaa6f">
+      <summary>Simulation</summary>
+      <div class="settings-section-body">
+      <span id="simLabel">Demo Ready</span>
+      <button class="action-btn amber" id="demoToggleBtn" type="button">Start Demo Drive</button>
+      <div class="slider-wrap">
+        <div class="card-label">
+          <span>Test Speed Slider</span>
+          <span id="sliderReadout">0.0 km/h</span>
+        </div>
+        <input type="range" id="speedSlider" min="0" max="130" step="1" value="0" />
+      </div>
+      </div>
+    </details>
+    <details class="control-card settings-section" name="dashboard-settings" style="--section-accent:#9eb2c8">
+      <summary>Help</summary>
+      <div class="settings-section-body">
+        <button class="action-btn" id="openTutorialBtn" type="button" aria-haspopup="dialog">Show tutorial</button>
+        <label class="help-search-label" for="helpSearch">Find a feature</label>
+        <input class="text-input help-search" type="search" id="helpSearch" placeholder="Search Help" autocomplete="off" />
+        <p id="helpNoResults" hidden role="status">No matching topics. Try GPS, trips, or calibration.</p>
+        <div class="help-topics" id="helpTopics">
+          <details><summary>Dashboard and startup check</summary>
+            <p>The red needle and digital numbers show your speed in km/h. The upper rolling meter is the odometer. The lower meter shows the selected trip. The small dial shows acceleration and braking, and the bottom row shows trip average speed. Bearing at the top shows GPS direction of travel in degrees and compass points. It needs a usable reading while moving.</p>
+            <p>At launch, the needle sweeps and the wheels roll through all 9s before returning to their readings. This is a visual check and adds no distance.</p>
+          </details>
+          <details><summary>Start GPS and read the signal</summary>
+            <ol><li>Tap <strong>Start GPS</strong> at the top of the dashboard, or open <strong>Settings → Live GPS</strong>.</li><li>Allow location access. Outdoors, wait for <strong>GPS Live</strong>.</li><li>Tap <strong>Stop GPS</strong> when you finish. Keep the app open while tracking.</li></ol>
+            <dl><dt>Acquiring</dt><dd>Waiting for an accurate location.</dd><dt>Live</dt><dd>The app has a usable location fix. The accuracy label estimates position uncertainty in meters.</dd><dt>Held</dt><dd>The signal is weak and the display briefly holds the last moving speed.</dd><dt>Weak / Lost</dt><dd>Current readings are unreliable or an accurate fix has stopped arriving. The needle eases toward zero after about 2.5 seconds without a usable moving-speed reading.</dd></dl>
+            <p>If tracking fails, check location permission, move somewhere with a clearer view of the sky, and restart GPS. The needle eases between updates, so it can take a moment to settle after a change.</p>
+          </details>
+          <details><summary>Vehicle, Walking, and speed scale</summary>
+            <p>Open <strong>Driving mode and speed scale</strong>. Vehicle mode is for driving. Walking mode uses a lower dial range and tracking thresholds suited to slower movement.</p>
+            <p><strong>Adaptive</strong> expands the dial as speed rises, up to the top speed you set. It waits until speed has stayed below the decrease threshold for 10 seconds before shrinking. <strong>Fixed</strong> holds the selected dial maximum. If your speed exceeds that maximum, the needle stops at the end while the digital reading can still show the higher speed.</p>
+            <p>Enter a whole number in <strong>Top speed</strong> and tap <strong>Apply</strong>. The app saves separate top speeds for Vehicle and Walking.</p>
+          </details>
+          <details><summary>Acceleration and braking</summary>
+            <p>The small needle points left when you slow down, right when you speed up, and near zero at steady speed. Each tick represents 1 m/s², equivalent to a speed change of 3.6 km/h per second.</p>
+            <p>In <strong>Acceleration dial</strong>, adjust braking and acceleration limits separately. The default is −5 to +5 m/s². Zero stays centered. The needle stops at the selected limit if the reading goes beyond it. GPS estimates this from successive speed readings.</p>
+          </details>
+          <details><summary>Trips A–D and trip statistics</summary>
+            <p>All four trips count together. Use them for different purposes, such as one journey and distance since refueling. Tap <strong>Trips</strong> to see the four readings. Tap a trip to show it on the dashboard.</p>
+            <p><strong>Reset</strong> clears the chosen trip. <strong>Undo Reset</strong> is available for six seconds. The odometer and other trip totals stay recorded.</p>
+            <dl><dt>Tracked time</dt><dd>Time counted during usable tracking intervals. It includes moving and stopped time, excluding long GPS gaps and time with tracking off.</dd><dt>Moving and stopped</dt><dd>Tracked time split by whether speed met the movement threshold.</dd><dt>Average speed</dt><dd>Recorded distance divided by total tracked time.</dd><dt>Moving average</dt><dd>Distance collected for the new stats divided by moving time.</dd><dt>Elevation</dt><dd>Shows current GPS elevation and the highest accepted elevation per trip. KM mode uses meters and MI mode uses feet. GPS elevation is approximate.</dd><dt>Top speed</dt><dd>Highest accepted speed recorded for that trip since the new stats became available or since the last reset.</dd></dl>
+            <p>Tap <strong>Save snapshot</strong> to keep a copy of a trip without resetting it. Open <strong>Saved trip history</strong> to review snapshots or export CSV. Trips saved before these stats were added keep their existing distance and tracked time. Moving time, stopped time, top speed, and moving average build up from new readings.</p>
+          </details>
+          <details><summary>Distance units and setting the odometer</summary>
+            <p>In <strong>Trip and odometer</strong>, choose <strong>KM</strong> or <strong>MI</strong>. The main wheels show whole units. The red wheel shows tenths, equal to 100 meters in KM mode or about 161 meters in MI mode. Speed and speed settings stay in km/h.</p>
+            <p>To match an existing odometer reading, enter the whole number and one decimal place, then tap <strong>Calibrate</strong>. For example, entering <strong>12.3</strong> sets the main wheels to 12 and the red wheel to 3.</p>
+          </details>
+          <details><summary>Match the vehicle speedometer</summary>
+            <p><strong>Offset</strong> adds or subtracts a fixed number of km/h. <strong>Percentage correction</strong> scales the reading. The app multiplies the GPS speed by the percentage correction first, then adds the offset. A stopped reading remains zero.</p>
+            <ol><li>Have a passenger compare raw GPS and vehicle readings at the same steady speed.</li><li>While parked, open <strong>Match vehicle speed → Offset calculator</strong> and enter both readings.</li><li>Tap <strong>Calculate and apply offset</strong>. The calculator accounts for your saved percentage correction.</li></ol>
+            <p>If GPS shows 50 and the dashboard shows 55 km/h, use +5 km/h with no percentage correction. If the difference grows proportionally with speed, use a percentage. These adjustments apply to Vehicle GPS speed and future recorded vehicle distance. <strong>Reset speed adjustment</strong> clears both speed corrections.</p>
+          </details>
+          <details><summary>Calibrate distance against a known route</summary>
+            <ol><li>Choose a trip and note or reset its starting distance. Drive a route of known length in Vehicle GPS mode using your current settings.</li><li>Open <strong>Trip and odometer → Distance calibration</strong>. Enter the known distance and the app’s recorded distance in the same unit.</li><li>Tap <strong>Calculate and apply</strong>. The app adjusts the current multiplier by the ratio of known to recorded distance.</li></ol>
+            <p>With the default multiplier, a known 10.0 km route recorded as 9.8 km gives about ×1.0204. The multiplier applies to future Vehicle GPS distance, alongside speed correction. Use <strong>Reset distance correction</strong> to return the multiplier to ×1. Existing totals retain their recorded values.</p>
+          </details>
+          <details><summary>Day, Night, and display controls</summary>
+            <p>In <strong>Display and lighting</strong>, choose Day or Night. Adjust brightness from 25% to 100%. Choose an LED preset or a custom color for the Night dial. The speed needle stays red.</p>
+            <p><strong>Speed Decimal</strong> shows or hides the small speed digit. <strong>Keep Screen Awake</strong> requests that the device leave the display on while the app is open, subject to device and browser support.</p>
+          </details>
+          <details><summary>Demo Drive, Demo Walk, and manual speed</summary>
+            <p>Open <strong>Simulation</strong> to run a demo for the selected mode. Watch the needle, scale, acceleration dial, and rolling wheels. Open Trips during the demo to see its own distance, average, and timing stats.</p>
+            <p>Demo distance and time are separate from real totals and live only in the current session. The manual speed slider lets you check the gauge at a chosen speed. Stop the demo or start GPS to return to the real meters.</p>
+          </details>
+          <details><summary>Saved data and replaying the tour</summary>
+            <p>The app stores real readings and settings locally. The browser version and Android app have separate storage. Clearing app or browser data can remove those readings.</p>
+            <p>Tap <strong>Show tutorial</strong> above to replay the guided tour on the dashboard. Use Next and Back to move through the tour, or Skip to return to the app.</p>
+          </details>
+        </div>
+      </div>
+    </details>
   </aside>
 
   <div class="toast" id="toast"></div>
@@ -1012,12 +1374,19 @@
         }
       };
 
+      const emptyTrip = () => ({ meters: 0, seconds: 0, statsMeters: 0, statsSeconds: 0, movingSeconds: 0, topSpeed: 0, highestElevation: null });
+      const tripKeys = ['A', 'B', 'C', 'D'];
       let state = {
         mode: "vehicle",
         odoMeters: 0,
         tripMeters: 0,
         activeTrip: "A",
-        trips: { A: { meters: 0, seconds: 0 }, B: { meters: 0, seconds: 0 } },
+        tripHistory: [],
+        trips: Object.fromEntries(tripKeys.map(key => [key, emptyTrip()])),
+        accelerationMin: -5,
+        accelerationMax: 5,
+        guidedTutorialSeen: false,
+        distanceFactor: 1,
         speedOffset: 0,
         speedPercent: 0,
         scaleMode: "adaptive",
@@ -1032,7 +1401,14 @@
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
         if (saved && typeof saved === "object") {
+          if (Array.isArray(saved.tripHistory)) state.tripHistory = saved.tripHistory.filter(entry =>
+            entry && tripKeys.includes(entry.key) && Number.isFinite(entry.savedAt) && Number.isFinite(entry.meters)
+          ).slice(0, 500);
+          state.guidedTutorialSeen = saved.guidedTutorialSeen === true;
           if (typeof saved.showDecimal === 'boolean') state.showDecimal = saved.showDecimal;
+          if (Number.isInteger(saved.accelerationMin) && saved.accelerationMin >= -20 && saved.accelerationMin <= -1) state.accelerationMin = saved.accelerationMin;
+          if (Number.isInteger(saved.accelerationMax) && saved.accelerationMax >= 1 && saved.accelerationMax <= 20) state.accelerationMax = saved.accelerationMax;
+          if (Number.isFinite(saved.distanceFactor) && saved.distanceFactor >= 0.5 && saved.distanceFactor <= 2) state.distanceFactor = saved.distanceFactor;
           if (Number.isFinite(saved.speedOffset) && Math.abs(saved.speedOffset) <= 20) state.speedOffset = saved.speedOffset;
           if (Number.isFinite(saved.speedPercent) && Math.abs(saved.speedPercent) <= 20) state.speedPercent = saved.speedPercent;
           if (saved.scaleMode === 'fixed' || saved.scaleMode === 'adaptive') state.scaleMode = saved.scaleMode;
@@ -1042,11 +1418,19 @@
           if (typeof saved.ledColor === 'string' && /^#[0-9a-f]{6}$/i.test(saved.ledColor)) state.ledColor = saved.ledColor;
           if (saved.distanceUnit === 'km' || saved.distanceUnit === 'mi') state.distanceUnit = saved.distanceUnit;
           if (saved.distanceUnit === 'm') state.distanceUnit = 'mi';
-          if (saved.activeTrip === 'A' || saved.activeTrip === 'B') state.activeTrip = saved.activeTrip;
+          if (tripKeys.includes(saved.activeTrip)) state.activeTrip = saved.activeTrip;
           if (saved.trips) {
-            for (const key of ['A','B']) {
+            for (const key of tripKeys) {
               const trip = saved.trips[key];
-              if (trip && Number.isFinite(trip.meters) && trip.meters >= 0 && Number.isFinite(trip.seconds) && trip.seconds >= 0) state.trips[key] = {meters:trip.meters,seconds:trip.seconds};
+              if (trip && Number.isFinite(trip.meters) && trip.meters >= 0 && Number.isFinite(trip.seconds) && trip.seconds >= 0) {
+                const restored = { ...emptyTrip(), meters: trip.meters, seconds: trip.seconds };
+                for (const field of ['statsMeters', 'statsSeconds', 'movingSeconds', 'topSpeed']) {
+                  if (Number.isFinite(trip[field]) && trip[field] >= 0) restored[field] = trip[field];
+                }
+                if (Number.isFinite(trip.highestElevation)) restored.highestElevation = trip.highestElevation;
+                restored.movingSeconds = Math.min(restored.statsSeconds, restored.movingSeconds);
+                state.trips[key] = restored;
+              }
             }
           } else if (Number.isFinite(saved.tripMeters) && saved.tripMeters >= 0) state.trips.A.meters = saved.tripMeters;
           if (saved.mode === "vehicle" || saved.mode === "walking") state.mode = saved.mode;
@@ -1066,8 +1450,20 @@
       let currentSpeedKmh = 0;
       let watchId = null;
       let lastTripSample = null;
+      let currentElevation = null;
+      let gpsSpeedTimer = null;
+      let previousGpsSpeed = null;
+      let acceleration = 0;
+      function sampleAcceleration(previousSpeed, speed, seconds) {
+        if (seconds <= 0 || seconds > 2.5) return 0;
+        return (speed - previousSpeed) / (3.6 * seconds);
+      }
       let lastFix = null;
       let demoInterval = null;
+      let tripUndo = null;
+      let demoOdometer = 0;
+      let demoTrip = emptyTrip();
+      let gpsFixTimer = null;
       let sweepActive = false;
       let sweepFrame = null;
       let wakeLock = null;
@@ -1350,14 +1746,41 @@
         return '<svg class="speed-digit' + (small ? ' decimal-digit' : '') + '" viewBox="0 0 20 47" aria-hidden="true">' +
           Object.entries(segmentShapes).map(([key,points]) => '<polygon class="speed-segment' + (segmentDigits[number].includes(key) ? ' lit' : '') + '" points="' + points + '"/>').join('') + '</svg>';
       }
+      function calculateSpeedOffset(gps, vehicle, percent) {
+        return Math.round((vehicle - gps * (1 + percent / 100)) * 10) / 10;
+      }
       function adjustedSpeed(raw, offset, percent) {
         if (!Number.isFinite(raw) || raw <= 0) return 0;
         return Math.min(999.9, Math.max(0, raw * (1 + percent / 100) + offset));
+      }
+      function calibratedGpsDistance(distance, speed) {
+        if (state.mode !== 'vehicle' || speed <= 0) return distance;
+        const corrected = adjustedSpeed(speed, state.speedOffset, state.speedPercent);
+        return distance * corrected / speed * state.distanceFactor;
       }
       function displaySpeedKmh() {
         return watchId !== null && state.mode === 'vehicle'
           ? adjustedSpeed(currentSpeedKmh, state.speedOffset, state.speedPercent)
           : currentSpeedKmh;
+      }
+      function syncAccelerationRange() {
+        el('accelMinInput').value = state.accelerationMin;
+        el('accelMaxInput').value = state.accelerationMax;
+        el('accelMinLabel').textContent = '−' + Math.abs(state.accelerationMin);
+        el('accelMaxLabel').textContent = '+' + state.accelerationMax;
+        const ticks = [];
+        for (let value = state.accelerationMin; value <= state.accelerationMax; value++) {
+          const angle = accelerationAngle(value, state.accelerationMin, state.accelerationMax) * Math.PI / 180;
+          const major = value === 0 || value === state.accelerationMin || value === state.accelerationMax;
+          const inner = major ? 24 : 26;
+          ticks.push('M ' + (60 + 29 * Math.sin(angle)) + ' ' + (41 - 29 * Math.cos(angle)) +
+            ' L ' + (60 + inner * Math.sin(angle)) + ' ' + (41 - inner * Math.cos(angle)));
+        }
+        el('accelTicks').setAttribute('d', ticks.join(' '));
+      }
+      function accelerationAngle(value, min, max) {
+        const bounded = Math.max(min, Math.min(max, value));
+        return 75 * bounded / (bounded < 0 ? -min : max);
       }
       function syncSpeedCalibration() {
         el('speedOffsetInput').value = state.speedOffset;
@@ -1380,12 +1803,26 @@
         toggle.setAttribute('aria-pressed', String(state.showDecimal));
       }
 
-      function addTrip(meters, seconds) {
-        for (const key of ['A','B']) {
-          state.trips[key].meters += meters;
-          state.trips[key].seconds += seconds;
+      function recordTrip(trip, meters, seconds, speed, moving) {
+        trip.meters += meters;
+        trip.seconds += seconds;
+        trip.statsMeters += meters;
+        trip.statsSeconds += seconds;
+        if (moving) trip.movingSeconds += seconds;
+        trip.topSpeed = Math.max(trip.topSpeed, speed);
+      }
+      function addTrip(meters, seconds, speed, moving) {
+        for (const key of tripKeys) {
+          const trip = state.trips[key];
+          recordTrip(trip, meters, seconds, speed, moving);
+          if (currentElevation !== null) trip.highestElevation = Math.max(trip.highestElevation ?? -Infinity, currentElevation);
         }
         state.tripMeters = state.trips.A.meters;
+      }
+      function tripTime(seconds) {
+        const whole = Math.floor(seconds + 0.000001);
+        return [Math.floor(whole / 3600), Math.floor(whole / 60) % 60, whole % 60]
+          .map(part => String(part).padStart(2, '0')).join(':');
       }
       function syncScaleOptions() {
         el('scaleModeBtn').textContent = 'Scale: ' + (state.scaleMode === 'fixed' ? 'Fixed' : 'Adaptive');
@@ -1417,10 +1854,13 @@
       }
       function render() {
         applyLighting();
+        el('accelNeedle').style.transform = 'rotate(' + accelerationAngle(acceleration, state.accelerationMin, state.accelerationMax) + 'deg)';
+        el('accelDial').setAttribute('aria-label', 'Acceleration: ' + acceleration.toFixed(1) + ' meters per second squared');
         const displayedSpeed = displaySpeedKmh();
         updateAdaptiveScale(displayedSpeed);
         const clamped = Math.max(0, Math.min(currentScaleMax, displayedSpeed));
         const angle = -135 + (clamped / currentScaleMax) * SWEEP_DEG;
+        needleGroup.style.setProperty('--needle-duration', watchId === null ? '140ms' : '750ms');
         if (!sweepActive) needleGroup.style.transform = `rotate(${angle.toFixed(2)}deg)`;
 
         const spdText = currentSpeedKmh.toFixed(1);
@@ -1430,15 +1870,18 @@
           : 'Saved: ' + (state.speedOffset >= 0 ? '+' : '') + state.speedOffset + ' km/h, ' + (state.speedPercent >= 0 ? '+' : '') + state.speedPercent + '% · applies to vehicle GPS';
         renderSpeed();
         sliderReadout.textContent = `${spdText} km/h`;
+        const trip = demoInterval === null ? state.trips[state.activeTrip] : demoTrip;
         if (!sweepActive) {
-          renderWheels(odoValue, state.odoMeters, 6, 'Odometer');
-          renderWheels(tripValue, state.trips[state.activeTrip].meters, 5, 'Trip ' + state.activeTrip);
+          renderWheels(odoValue, demoInterval === null ? state.odoMeters : demoOdometer, 6, demoInterval === null ? 'Odometer' : 'Demo odometer');
+          renderWheels(tripValue, trip.meters, 5, demoInterval === null ? 'Trip ' + state.activeTrip : 'Demo trip');
         }
         el('distanceUnitBtn').textContent = 'Distance Unit: ' + (state.distanceUnit === 'mi' ? 'MI' : 'KM');
-        const trip = state.trips[state.activeTrip];
-        el('tripSwitchBtn').textContent = 'Trip ' + state.activeTrip + ' ⇄';
-        el('tripResetScreenBtn').textContent = 'Reset Trip ' + state.activeTrip;
-        resetTripBtn.textContent = 'Reset Trip ' + state.activeTrip + ' (0 m)';
+        const odoUnit = state.distanceUnit;
+        calibrateInput.placeholder = 'Set ODO (' + odoUnit + ')';
+        calibrateInput.setAttribute('aria-label', 'Set odometer (' + odoUnit + ')');
+        el('openTripsBtn').textContent = demoInterval === null ? 'Trips · ' + state.activeTrip : 'Trips · Demo';
+        resetTripBtn.textContent = demoInterval !== null ? 'Reset Demo' : tripUndo?.key === state.activeTrip ? 'Undo Reset' : 'Reset Trip ' + state.activeTrip;
+        renderTripPanel();
         el('tripAverage').textContent = 'AVG ' + (trip.seconds > 0 ? trip.meters / trip.seconds * 3.6 : 0).toFixed(1) + ' km/h';
       }
 
@@ -1462,6 +1905,7 @@
         if (nextMode === state.mode) return;
         stopDemo();
         state.mode = nextMode;
+        previousGpsSpeed = null;
         saveState();
         currentSpeedKmh = 0;
         lastFix = null;
@@ -1474,7 +1918,43 @@
         showToast(`${MODES[state.mode].label} mode active`);
       }
 
+      function courseBetween(lat1, lon1, lat2, lon2) {
+        const radians = Math.PI / 180;
+        const a = lat1 * radians, b = lat2 * radians, change = (lon2 - lon1) * radians;
+        return Math.atan2(Math.sin(change) * Math.cos(b),
+          Math.cos(a) * Math.sin(b) - Math.sin(a) * Math.cos(b) * Math.cos(change)) / radians;
+      }
+      function formatBearing(heading) {
+        const degrees = ((Math.round(heading) % 360) + 360) % 360;
+        const points = ['N','NE','E','SE','S','SW','W','NW'];
+        return points[Math.round(degrees / 45) % 8] + ' ' + String(degrees).padStart(3,'0') + '°';
+      }
+      let compassRotation = 0;
+      function nearestCompassRotation(current, heading) {
+        const difference = ((-heading - current + 180) % 360 + 360) % 360 - 180;
+        return current + difference;
+      }
+      function showBearing(heading) {
+        const readout = el('bearingReadout');
+        const valid = Number.isFinite(heading);
+        const [direction, degrees] = valid ? formatBearing(heading).split(' ') : ['—', '–––°'];
+        readout.dataset.fix = String(valid);
+        el('compassDirection').textContent = direction;
+        el('compassDegrees').textContent = degrees;
+        readout.setAttribute('aria-label', valid ? 'GPS bearing ' + direction + ' ' + degrees : 'GPS bearing unavailable');
+        if (valid) {
+          compassRotation = nearestCompassRotation(compassRotation, heading);
+          el('compassRing').style.transform = 'rotate(' + compassRotation + 'deg)';
+        }
+      }
       function stopGPS() {
+        currentElevation = null;
+        showBearing(null);
+        clearTimeout(gpsFixTimer);
+        syncGpsAction(false);
+        clearTimeout(gpsSpeedTimer);
+        previousGpsSpeed = null;
+        acceleration = 0;
         if (watchId !== null) {
           navigator.geolocation.clearWatch(watchId);
           watchId = null;
@@ -1492,6 +1972,39 @@
         }
       }
 
+      function acceptGpsSpeed(speed, timestamp) {
+        acceleration = previousGpsSpeed ? sampleAcceleration(previousGpsSpeed.speed, speed, (timestamp - previousGpsSpeed.timestamp) / 1000) : 0;
+        previousGpsSpeed = {speed, timestamp};
+        currentSpeedKmh = speed;
+        clearTimeout(gpsSpeedTimer);
+        gpsSpeedTimer = setTimeout(() => {
+          previousGpsSpeed = null;
+          acceleration = 0;
+          currentSpeedKmh = 0;
+          if (el("statusText").textContent === "GPS HELD") setStatus("GPS WEAK", "demo");
+          render();
+        }, 2500);
+      }
+
+      function syncGpsAction(active) {
+        const label = active ? 'Stop GPS' : 'Start GPS';
+        el('gpsDashboardAction').textContent = label;
+        el('statusPill').setAttribute('aria-label', label);
+      }
+
+      function scheduleGpsLoss() {
+        clearTimeout(gpsFixTimer);
+        gpsFixTimer = setTimeout(() => {
+          setStatus('GPS LOST', 'error');
+          currentElevation = null;
+          renderTripPanel();
+          showBearing(null);
+          gpsStatusMsg.textContent = 'Waiting for an accurate GPS fix.';
+          lastFix = null;
+          lastTripSample = null;
+        }, 3500);
+      }
+
       function startGPS() {
         stopDemo();
         if (!("geolocation" in navigator)) {
@@ -1504,33 +2017,46 @@
         gpsToggleBtn.textContent = "Stop GPS Tracking";
         gpsToggleBtn.className = "action-btn danger";
         gpsStatusMsg.textContent = "Requesting GPS permission...";
-        setStatus("GPS...", "live");
+        setStatus("ACQUIRING", "demo");
+        syncGpsAction(true);
+        scheduleGpsLoss();
 
         watchId = navigator.geolocation.watchPosition(
           (pos) => {
             const cfg = MODES[state.mode];
-            const { latitude, longitude, accuracy, speed } = pos.coords;
+            const { latitude, longitude, accuracy, speed, heading, altitude, altitudeAccuracy } = pos.coords;
             const previousTripSample = lastTripSample;
             lastTripSample = pos.timestamp;
             const acc = Number.isFinite(accuracy) ? Math.round(accuracy) : 999;
             gpsAccLabel.textContent = `Acc: ±${acc}m`;
 
             if (acc > cfg.maxAccuracyM) {
+              currentElevation = null;
+              showBearing(null);
               gpsStatusMsg.textContent = `Weak signal (±${acc}m). Waiting for better fix.`;
-              setStatus(`±${acc}M`, "demo");
+              setStatus(currentSpeedKmh > 0 ? "GPS HELD" : "GPS WEAK", "demo");
               lastTripSample = null;
               lastFix = null;
-              currentSpeedKmh = 0;
               render();
               return;
             }
 
             gpsStatusMsg.textContent = `Tracking live (${cfg.label.toLowerCase()} filter).`;
             setStatus("GPS LIVE", "live");
+            currentElevation = Number.isFinite(altitude) &&
+              (!Number.isFinite(altitudeAccuracy) || (altitudeAccuracy >= 0 && altitudeAccuracy <= 30)) ? altitude : null;
+            scheduleGpsLoss();
 
-            if (previousTripSample !== null) {
-              const elapsed = (pos.timestamp - previousTripSample) / 1000;
-              if (elapsed > 0 && elapsed <= 15) { addTrip(0, elapsed); saveState(); }
+            const elapsed = previousTripSample === null ? 0 : (pos.timestamp - previousTripSample) / 1000;
+            const trackedSeconds = elapsed > 0 && elapsed <= 3.5 ? elapsed : 0;
+            let recordedDistance = 0;
+            let intervalSpeed = 0;
+            let course = null;
+            const reportedSpeed = Number.isFinite(speed) && speed >= 0 ? speed * 3.6 : null;
+            if (reportedSpeed !== null && reportedSpeed >= cfg.minSpeedKmh && reportedSpeed < 300) {
+              intervalSpeed = reportedSpeed;
+              acceptGpsSpeed(reportedSpeed, pos.timestamp);
+              if (Number.isFinite(heading) && heading >= 0 && heading <= 360) course = heading;
             }
             if (lastFix) {
               const distM = haversineMeters(lastFix.lat, lastFix.lon, latitude, longitude);
@@ -1544,18 +2070,24 @@
               }
 
               if (distM >= cfg.minMoveM && speedKmh >= cfg.minSpeedKmh && speedKmh < 300) {
-                state.odoMeters += distM;
-                addTrip(distM, 0);
-                currentSpeedKmh = speedKmh;
+                const distance = calibratedGpsDistance(distM, speedKmh);
+                state.odoMeters += distance;
+                recordedDistance = distance;
+                intervalSpeed = speedKmh;
+                if (course === null && dtSec <= 3.5) course = courseBetween(lastFix.lat, lastFix.lon, latitude, longitude);
+                if (reportedSpeed === null) acceptGpsSpeed(speedKmh, pos.timestamp);
                 lastFix = { lat: latitude, lon: longitude, ts: pos.timestamp };
-                saveState();
-              } else {
-                currentSpeedKmh = 0;
               }
             } else {
               lastFix = { lat: latitude, lon: longitude, ts: pos.timestamp };
             }
 
+            showBearing(course);
+            if (trackedSeconds > 0 || recordedDistance > 0) {
+              const tripSpeed = state.mode === 'vehicle' ? adjustedSpeed(intervalSpeed, state.speedOffset, state.speedPercent) : intervalSpeed;
+              addTrip(recordedDistance, trackedSeconds, tripSpeed, intervalSpeed > 0);
+              saveState();
+            }
             render();
           },
           (err) => {
@@ -1575,6 +2107,7 @@
       }
 
       function stopDemo() {
+        acceleration = 0;
         if (demoInterval !== null) {
           clearInterval(demoInterval);
           demoInterval = null;
@@ -1609,13 +2142,14 @@
           previousTime = now;
           const previousSpeed = currentSpeedKmh;
           currentSpeedKmh = demoSpeedAt((now - started) / 1000, state.mode);
+          acceleration = sampleAcceleration(previousSpeed, currentSpeedKmh, dt);
           const distM = ((previousSpeed + currentSpeedKmh) / 2 / 3.6) * dt;
-          state.odoMeters += distM;
-          addTrip(distM, dt);
+          demoOdometer += distM;
+          recordTrip(demoTrip, distM, dt, currentSpeedKmh, currentSpeedKmh > 0);
           speedSlider.value = String(state.mode === 'walking' ? currentSpeedKmh.toFixed(1) : Math.round(currentSpeedKmh));
-          saveState();
           render();
         }, tickMs);
+        render();
       }
 
       function demoSpeedAt(seconds, mode) {
@@ -1734,10 +2268,12 @@
       modeVehicleBtn.addEventListener("click", () => switchMode("vehicle"));
       modeWalkingBtn.addEventListener("click", () => switchMode("walking"));
 
-      gpsToggleBtn.addEventListener("click", () => {
+      function toggleGpsTracking() {
         if (watchId !== null) stopGPS();
         else startGPS();
-      });
+      }
+      gpsToggleBtn.addEventListener("click", toggleGpsTracking);
+      el("statusPill").addEventListener("click", toggleGpsTracking);
 
       demoToggleBtn.addEventListener("click", () => {
         if (demoInterval !== null) stopDemo();
@@ -1753,40 +2289,216 @@
           demoToggleBtn.className = "action-btn amber";
           simLabel.textContent = "Manual";
         }
+        acceleration = 0;
         currentSpeedKmh = parseFloat(e.target.value) || 0;
         setStatus("DEMO", "demo");
         render();
       });
 
-      function resetActiveTrip() {
-        state.trips[state.activeTrip] = { meters: 0, seconds: 0 };
+      function renderTripPanel() {
+        if (!el('tripPanel').open) return;
+        const demo = demoInterval !== null;
+        el("tripElevation").textContent = demo ? "Demo has no elevation data" : "Current elevation: " + formatElevation(currentElevation);
+        el("tripHistory").hidden = demo;
+        for (const row of el('tripPanelRows').children) {
+          const key = row.dataset.trip;
+          row.hidden = demo !== (key === 'Demo');
+          if (row.hidden) continue;
+          const trip = demo ? demoTrip : state.trips[key];
+          const unit = state.distanceUnit;
+          const distance = trip.meters / (unit === 'mi' ? 1609.344 : 1000);
+          const [select, reset, save] = row.children;
+          save.hidden = demo;
+          save.disabled = trip.meters === 0 && trip.seconds === 0;
+          if (!demo) select.setAttribute('aria-pressed', String(state.activeTrip === key));
+          select.querySelector('small').textContent = distance.toFixed(2) + ' ' + unit + ' · Avg ' +
+            (trip.seconds > 0 ? trip.meters / trip.seconds * 3.6 : 0).toFixed(1) + ' km/h';
+          const stats = row.querySelector('.trip-detail-stats');
+          const stopped = Math.max(0, trip.statsSeconds - trip.movingSeconds);
+          const movingAvg = trip.movingSeconds > 0 ? (trip.statsMeters / trip.movingSeconds * 3.6).toFixed(1) + ' km/h' : '—';
+          stats.textContent = 'Tracked ' + tripTime(trip.seconds) + ' · Moving ' + tripTime(trip.movingSeconds) + ' · Stopped ' + tripTime(stopped) + '\nTop ' + trip.topSpeed.toFixed(1) + ' km/h · Moving avg ' + movingAvg + (trip.seconds > trip.statsSeconds + 0.01 ? '\nMoving, stopped, top and moving average use new readings only.' : '');
+          if (!demo) stats.textContent += '\nHighest elevation ' + formatElevation(trip.highestElevation);
+          reset.textContent = tripUndo?.key === key ? 'Undo Reset' : 'Reset';
+          reset.setAttribute('aria-label', reset.textContent + ' ' + (demo ? 'demo trip' : 'Trip ' + key));
+        }
+      }
+      function resetActiveTrip(key = state.activeTrip) {
+        if (demoInterval !== null) { demoTrip = emptyTrip(); render(); showToast('Demo trip reset'); return; }
+        if (tripUndo?.key === key) {
+          for (const field of ['meters','seconds','statsMeters','statsSeconds','movingSeconds']) {
+            state.trips[key][field] += tripUndo[field];
+          }
+          state.trips[key].topSpeed = Math.max(state.trips[key].topSpeed, tripUndo.topSpeed);
+          if (tripUndo.highestElevation !== null) state.trips[key].highestElevation =
+            Math.max(state.trips[key].highestElevation ?? -Infinity, tripUndo.highestElevation);
+          tripUndo = null;
+          state.tripMeters = state.trips.A.meters;
+          saveState(); render();
+          showToast('Trip ' + key + ' restored');
+          return;
+        }
+        const undo = tripUndo = {key, ...state.trips[key]};
+        setTimeout(() => {
+          if (tripUndo === undo) { tripUndo = null; render(); }
+        }, 6000);
+        state.trips[key] = emptyTrip();
         state.tripMeters = state.trips.A.meters;
         lastFix = null;
         lastTripSample = null;
         saveState(); render();
-        showToast('Trip ' + state.activeTrip + ' reset');
+        showToast('Trip ' + key + ' reset');
       }
-      resetTripBtn.addEventListener('click', resetActiveTrip);
-      el('tripResetScreenBtn').addEventListener('click', resetActiveTrip);
-      el('tripSwitchBtn').addEventListener('click', () => {
-        state.activeTrip = state.activeTrip === 'A' ? 'B' : 'A';
-        saveState(); render();
+      resetTripBtn.addEventListener('click', () => resetActiveTrip());
+      for (const key of [...tripKeys, 'Demo']) {
+        const row = document.createElement('div');
+        row.className = 'trip-panel-row';
+        row.dataset.trip = key;
+        const select = document.createElement(key === 'Demo' ? 'div' : 'button');
+        select.textContent = key === 'Demo' ? 'Demo trip' : 'Trip ' + key;
+        select.append(document.createElement('small'));
+        if (key !== 'Demo') {
+          select.type = 'button';
+          select.addEventListener('click', () => { state.activeTrip = key; saveState(); render(); });
+        }
+        const reset = document.createElement('button');
+        reset.type = 'button';
+        reset.addEventListener('click', () => resetActiveTrip(key));
+        const stats = document.createElement('small');
+        stats.className = 'trip-detail-stats';
+        const save = document.createElement('button');
+        save.type = 'button';
+        save.textContent = 'Save snapshot';
+        save.setAttribute('aria-label', 'Save Trip ' + key + ' to history');
+        save.addEventListener('click', () => saveTripSnapshot(key));
+        row.append(select, reset, save, stats);
+        el('tripPanelRows').append(row);
+      }
+      function formatElevation(value) {
+        if (!Number.isFinite(value)) return '—';
+        return state.distanceUnit === 'mi' ? Math.round(value * 3.28084) + ' ft' : Math.round(value) + ' m';
+      }
+      function saveTripSnapshot(key) {
+        if (demoInterval !== null) return;
+        const trip = state.trips[key];
+        if (trip.meters === 0 && trip.seconds === 0) return;
+        state.tripHistory.unshift({...trip, key, savedAt: Date.now()});
+        state.tripHistory = state.tripHistory.slice(0, 500);
+        saveState();
+        renderHistory();
+        el('tripHistory').open = true;
+      }
+      function renderHistory() {
+        const container = el('tripHistoryRows');
+        container.replaceChildren();
+        const unit = state.distanceUnit;
+        for (const entry of state.tripHistory) {
+          const row = document.createElement('p');
+          row.textContent = 'Trip ' + entry.key + ' · ' + new Date(entry.savedAt).toLocaleString() + ' · ' +
+            (entry.meters / (unit === 'mi' ? 1609.344 : 1000)).toFixed(2) + ' ' + unit +
+            ' · ' + tripTime(entry.seconds ?? 0) + ' · Top ' + (entry.topSpeed ?? 0).toFixed(1) + ' km/h';
+          container.append(row);
+        }
+        if (!state.tripHistory.length) container.textContent = 'No saved trips yet. Use Save snapshot on a trip.';
+        el('exportTripsBtn').disabled = !state.tripHistory.length;
+      }
+      function tripHistoryCsv(entries) {
+        const header = 'trip,saved_at_utc,distance_m,tracked_seconds,moving_seconds,stopped_seconds,average_kmh,moving_average_kmh,top_kmh,highest_elevation_m';
+        return [header, ...entries.map(t => [t.key, new Date(t.savedAt).toISOString(), t.meters, t.seconds,
+          t.movingSeconds, Math.max(0, (t.statsSeconds ?? 0) - (t.movingSeconds ?? 0)),
+          t.seconds > 0 ? (t.meters / t.seconds * 3.6).toFixed(2) : '',
+          t.movingSeconds > 0 ? (t.statsMeters / t.movingSeconds * 3.6).toFixed(2) : '',
+          t.topSpeed, t.highestElevation].join(','))].join('\r\n') + '\r\n';
+      }
+      el('exportTripsBtn').addEventListener('click', () => {
+        if (!state.tripHistory.length) return;
+        const csv = tripHistoryCsv(state.tripHistory);
+        if (window.ReactNativeWebView) {
+          window.ReactNativeWebView.postMessage(JSON.stringify({type:'exportTrips', csv}));
+          return;
+        }
+        const url = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));
+        const link = document.createElement('a');
+        link.href = url; link.download = 'speedometer-trips.csv';
+        document.body.append(link); link.click(); link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 3000);
       });
+      el('openTripsBtn').addEventListener('click', () => {
+        el('tripPanel').showModal();
+        renderHistory();
+        renderTripPanel();
+        el('closeTripsBtn').focus();
+      });
+      el('closeTripsBtn').addEventListener('click', () => el('tripPanel').close());
+
 
 
       calibrateSaveBtn.addEventListener("click", () => {
-        const val = parseFloat(calibrateInput.value);
-        if (!Number.isFinite(val) || val < 0) {
-          showToast("Enter a valid meter value (0 or greater)");
+        const val = calibrateInput.valueAsNumber;
+        const unit = state.distanceUnit;
+        const meters = val * (unit === 'mi' ? 1609.344 : 1000);
+        if (!Number.isFinite(meters) || val < 0 || calibrateInput.validity.stepMismatch) {
+          showToast('Enter an odometer reading in ' + unit + ' with up to one decimal place');
           return;
         }
-        state.odoMeters = Math.floor(val);
+        state.odoMeters = meters;
         saveState();
         render();
         calibrateInput.value = "";
-        showToast(`ODO calibrated to ${state.odoMeters} m`);
+        showToast(`ODO calibrated to ${val.toFixed(1)} ${unit}`);
       });
 
+      function showDistanceFactor() {
+        el('distanceFactorStatus').textContent = 'Current distance multiplier: ×' + state.distanceFactor.toFixed(4);
+      }
+      el('applyDistanceFactorBtn').addEventListener('click', () => {
+        const known = el('knownDistanceInput').valueAsNumber;
+        const recorded = el('recordedDistanceInput').valueAsNumber;
+        const factor = state.distanceFactor * known / recorded;
+        if (!Number.isFinite(factor) || known <= 0 || recorded <= 0 || factor < 0.5 || factor > 2) {
+          showToast('Enter two positive distances that give a multiplier from 0.5 to 2');
+          return;
+        }
+        state.distanceFactor = factor;
+        saveState(); showDistanceFactor(); showToast('Distance correction saved');
+      });
+      el('resetDistanceFactorBtn').addEventListener('click', () => {
+        state.distanceFactor = 1;
+        saveState(); showDistanceFactor();
+      });
+      showDistanceFactor();
+      window.setSpeedometerOverlayStatus = text => { el('overlayStatus').textContent = text; };
+      if (window.speedometerOverlayAvailable) {
+        el('androidOverlaySettings').hidden = false;
+        el('startOverlayBtn').addEventListener('click', () => {
+          window.ReactNativeWebView.postMessage(JSON.stringify({
+            type:'startOverlay', offset:state.mode === 'vehicle' ? state.speedOffset : 0,
+            percent:state.mode === 'vehicle' ? state.speedPercent : 0
+          }));
+        });
+        el('stopOverlayBtn').addEventListener('click', () => {
+          window.ReactNativeWebView.postMessage(JSON.stringify({type:'stopOverlay'}));
+        });
+      }
+      el('calculateOffsetBtn').addEventListener('click', () => {
+        const gps = el('calculatorGpsSpeed').valueAsNumber;
+        const vehicle = el('calculatorVehicleSpeed').valueAsNumber;
+        const result = el('offsetCalculatorResult');
+        if (!Number.isFinite(gps) || !Number.isFinite(vehicle) || gps <= 0 || vehicle <= 0) {
+          result.textContent = 'Enter two speeds above zero.';
+          return;
+        }
+        const offset = calculateSpeedOffset(gps, vehicle, state.speedPercent);
+        if (Math.abs(offset) > 20) {
+          result.textContent = 'The calculated offset is outside the supported range of −20 to +20 km/h. Check your readings.';
+          return;
+        }
+        state.speedOffset = offset;
+        resetScaleDecrease();
+        saveState();
+        el('speedOffsetInput').value = offset;
+        render();
+        result.textContent = 'Saved offset: ' + (offset >= 0 ? '+' : '') + offset.toFixed(1) + ' km/h';
+      });
       el('speedCalibrationSaveBtn').addEventListener('click', () => {
         const offsetText = el('speedOffsetInput').value.trim(), percentText = el('speedPercentInput').value.trim();
         const offset = Number(offsetText), percent = Number(percentText);
@@ -1800,6 +2512,20 @@
       el('speedCalibrationResetBtn').addEventListener('click', () => {
         state.speedOffset = 0; state.speedPercent = 0;
         resetScaleDecrease(); saveState(); syncSpeedCalibration(); render(); showToast('Original GPS speed restored');
+      });
+      el('accelRangeSaveBtn').addEventListener('click', () => {
+        const min = el('accelMinInput').valueAsNumber;
+        const max = el('accelMaxInput').valueAsNumber;
+        if (!Number.isInteger(min) || min < -20 || min > -1 || !Number.isInteger(max) || max < 1 || max > 20) {
+          showToast('Use whole numbers: braking −20 to −1, acceleration +1 to +20');
+          return;
+        }
+        state.accelerationMin = min;
+        state.accelerationMax = max;
+        saveState();
+        syncAccelerationRange();
+        render();
+        showToast('Acceleration dial range saved');
       });
       el('scaleModeBtn').addEventListener('click', () => { state.scaleMode = state.scaleMode === 'adaptive' ? 'fixed' : 'adaptive'; resetSelectedScale(); });
       function applyTopSpeed() {
@@ -1815,7 +2541,7 @@
       el('brightnessSlider').addEventListener('input', event => { state.brightness = Number(event.target.value); saveState(); applyLighting(); });
       el('ledColorInput').addEventListener('input', event => { state.ledColor = event.target.value; saveState(); applyLighting(); });
       document.querySelectorAll('[data-led]').forEach(button => button.addEventListener('click', () => { state.ledColor = button.dataset.led; saveState(); applyLighting(); }));
-      el('distanceUnitBtn').addEventListener('click', () => { state.distanceUnit = state.distanceUnit === 'km' ? 'mi' : 'km'; saveState(); render(); });
+      el('distanceUnitBtn').addEventListener('click', () => { state.distanceUnit = state.distanceUnit === 'km' ? 'mi' : 'km'; calibrateInput.value = ''; saveState(); render(); });
       el('decimalToggleBtn').addEventListener('click', () => { state.showDecimal = !state.showDecimal; saveState(); render(); });
       wakeToggleBtn.addEventListener("click", toggleWakeLock);
 
@@ -1827,12 +2553,112 @@
         }
       });
 
+      syncAccelerationRange();
       syncSpeedCalibration();
       buildMachinedGrooves();
       applyModeUI();
       buildDial(currentScaleMax);
       render();
-      startupSweep();
+      const tutorialPages = [
+        ['Meet your dashboard', "The needle and digits show speed. The upper wheels show total distance, and the lower wheels show the selected trip. Both meters run a self-check at startup."],
+        ['Start GPS tracking', "Tap Start GPS and allow location access. Live means GPS has a fix. Held briefly keeps your last speed. Weak or Lost means the signal needs to recover."],
+        ['Choose a mode and scale', "Choose Vehicle or Walking. Adaptive changes the dial range with speed. Fixed uses the top speed you set."],
+        ['Read the acceleration dial', "Left means braking. Right means accelerating. Each tick is 1 m/s²."],
+        ['Use four trip meters', "All four trips count together. Select one for the dashboard. Reset clears just that trip, with Undo available for six seconds."],
+        ['Set the odometer and units', "Choose KM or MI. Enter one decimal place to set the odometer. The red wheel shows tenths of the selected unit."],
+        ['Match your vehicle speed', "Use the offset calculator to match a steady vehicle speedometer reading. Apply it while parked. It also adjusts new vehicle trip and odometer distance."],
+        ['Set the acceleration range', "Set braking and acceleration limits separately. Zero stays centered."],
+        ['Adjust the display', "Choose Day or Night, adjust brightness and LED color, toggle the speed decimal, or keep the screen awake."],
+        ['Try a demo', "Try Demo Drive, Demo Walk, or the speed slider. Demo mileage stays separate. Replay this tour from Settings → Help."]
+      ];
+      const tutorialTargets = [".dial-shell","#statusPill","#modeVehicleBtn","#accelDial","#tripPanelRows","#calibrateInput","#speedOffsetInput","#accelMinInput","#themeToggleBtn","#demoToggleBtn"];
+      const tutorialPanel = el('tutorialPanel');
+      const highlight = el('tourHighlight');
+      let tutorialPage = 0, target = null;
+      function positionTour() {
+        if (tutorialPanel.hidden || !target) return;
+        const r = target.getBoundingClientRect();
+        const w = document.documentElement.clientWidth, height = document.documentElement.clientHeight;
+        const top = Math.max(2, r.top - 4), bottom = Math.min(height - 2, r.bottom + 4);
+        const left = Math.max(2, r.left - 4), right = Math.min(w - 2, r.right + 4);
+        Object.assign(highlight.style, {top:top+'px',left:left+'px',width:Math.max(0,right-left)+'px',height:Math.max(0,bottom-top)+'px'});
+        const below = height - bottom, above = top;
+        tutorialPanel.style.maxHeight = Math.max(120, Math.max(below, above)-16)+'px';
+        tutorialPanel.style.left = Math.max(8, Math.min(w-tutorialPanel.offsetWidth-8, (left+right-tutorialPanel.offsetWidth)/2))+'px';
+        const y = below >= above ? bottom+8 : top-tutorialPanel.offsetHeight-8;
+        tutorialPanel.style.top = Math.max(8,Math.min(height-tutorialPanel.offsetHeight-8,y))+'px';
+      }
+      function showTutorialPage() {
+        const [heading, content] = tutorialPages[tutorialPage];
+        target = document.querySelector(tutorialTargets[tutorialPage]);
+        const trips = el('tripPanel');
+        if (tutorialPage === 4) {
+          if (!trips.open) trips.show();
+          renderTripPanel();
+        } else if (trips.open) trips.close();
+        if (drawer.contains(target)) {
+          openDrawer();
+          drawer.querySelectorAll('.settings-section').forEach(section => { section.open = section.contains(target); });
+          target.scrollIntoView({block:'center',behavior:'instant'});
+        } else closeDrawer();
+        el('tutorialStep').textContent = (tutorialPage+1)+' of '+tutorialPages.length;
+        el('tutorialHeading').textContent = heading;
+        el('tutorialText').textContent = content;
+        el('tutorialBackBtn').hidden = tutorialPage === 0;
+        el('tutorialNextBtn').textContent = tutorialPage === tutorialPages.length-1 ? 'Done' : 'Next';
+        tutorialPanel.scrollTop = 0;
+        positionTour();
+        requestAnimationFrame(positionTour);
+        el('tutorialHeading').focus({preventScroll:true});
+      }
+      function endTutorial() {
+        if (tutorialPanel.hidden) return;
+        tutorialPanel.hidden = highlight.hidden = true;
+        document.body.classList.remove('tour-running');
+        if (el('tripPanel').open) el('tripPanel').close();
+        closeDrawer();
+        if (!state.guidedTutorialSeen) {
+          state.guidedTutorialSeen = true;
+          saveState();
+          startupSweep();
+        }
+        el('menuBtn').focus();
+      }
+      function openTutorial() {
+        tutorialPage = 0;
+        document.body.classList.add('tour-running');
+        tutorialPanel.hidden = highlight.hidden = false;
+        showTutorialPage();
+      }
+      el('helpSearch').addEventListener('input', event => {
+        const terms = event.target.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+        let matches = 0;
+        for (const topic of el('helpTopics').children) {
+          const text = topic.textContent.toLowerCase();
+          topic.hidden = !terms.every(term => text.includes(term));
+          if (!topic.hidden) matches++;
+        }
+        el('helpNoResults').hidden = matches > 0;
+      });
+      el('openTutorialBtn').addEventListener('click', openTutorial);
+      el('tutorialSkipBtn').addEventListener('click', endTutorial);
+      el('tutorialBackBtn').addEventListener('click', () => { if (tutorialPage > 0) tutorialPage--; showTutorialPage(); });
+      el('tutorialNextBtn').addEventListener('click', () => {
+        if (tutorialPage === tutorialPages.length-1) endTutorial();
+        else { tutorialPage++; showTutorialPage(); }
+      });
+      document.addEventListener('click', event => {
+        if (!tutorialPanel.hidden && !tutorialPanel.contains(event.target)) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+      }, true);
+      window.addEventListener('resize', positionTour);
+      drawer.addEventListener('transitionend', positionTour);
+      drawer.addEventListener('scroll', positionTour, {passive:true});
+      document.addEventListener('keydown', event => { if (event.key === 'Escape') endTutorial(); });
+      if (state.guidedTutorialSeen) startupSweep();
+      else openTutorial();
     })();
   </script>
 </body>
