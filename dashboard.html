@@ -920,6 +920,7 @@
       .drawer { top:8px; max-height:calc(100dvh - 16px); width:min(49vw,320px); }
     }
 
+    .drawer .settings-section[hidden], .drawer button[hidden] { display:none; }
   </style>
 </head>
 <body>
@@ -1266,6 +1267,17 @@
       </div>
       </div>
     </details>
+    <details class="control-card settings-section" id="sheetsBackup" name="dashboard-settings" style="--section-accent:#7ad3af" hidden>
+      <summary>Google Sheets sync</summary>
+      <div class="settings-section-body">
+        <p class="gps-meta">Sync trips and settings while Speedometer is open. GPS coordinates stay on the device.</p>
+        <button class="action-btn primary" id="sheetsSave" type="button" disabled>Connect Google Sheets</button>
+        <button class="action-btn" id="sheetsRestore" type="button" hidden>Disconnect</button>
+        <button class="action-btn" id="sheetsUseLocal" type="button" hidden>Keep this device’s version</button>
+        <button class="action-btn" id="sheetsUseCloud" type="button" hidden>Use the sheet’s version</button>
+        <p class="gps-meta" id="sheetsStatus" role="status">Loading Google sign-in…</p>
+      </div>
+    </details>
     <details class="control-card settings-section" name="dashboard-settings" style="--section-accent:#9eb2c8">
       <summary>Help</summary>
       <div class="settings-section-body">
@@ -1398,8 +1410,7 @@
         showDecimal: true
       };
 
-      try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      function loadStoredState(saved) {
         if (saved && typeof saved === "object") {
           if (Array.isArray(saved.tripHistory)) state.tripHistory = saved.tripHistory.filter(entry =>
             entry && tripKeys.includes(entry.key) && Number.isFinite(entry.savedAt) && Number.isFinite(entry.meters)
@@ -1437,8 +1448,21 @@
           if (Number.isFinite(saved.odoMeters) && saved.odoMeters >= 0) state.odoMeters = saved.odoMeters;
           if (Number.isFinite(saved.tripMeters) && saved.tripMeters >= 0) state.tripMeters = saved.tripMeters;
         }
-      } catch (_) {}
+      }
+      try { loadStoredState(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')); } catch (_) {}
 
+      window.speedometerBackupState = () => JSON.parse(JSON.stringify(state));
+
+      window.speedometerCanApplySync = () => watchId === null && demoInterval === null;
+      window.speedometerApplySync = snapshot => {
+        if (!window.speedometerCanApplySync()) return false;
+        loadStoredState({...snapshot, guidedTutorialSeen: state.guidedTutorialSeen});
+        syncAccelerationRange();
+        syncSpeedCalibration();
+        applyModeUI();
+        resetSelectedScale();
+        return true;
+      };
       function saveState() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
