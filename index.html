@@ -678,6 +678,8 @@
     .lighting-controls { display: grid; gap: 14px; margin-top: 14px; }
     .lighting-controls label { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #cbd5e1; font-size: 13px; }
     .lighting-controls input[type=range] { width: 100%; accent-color: var(--led); }
+    .lighting-controls .gps-fill-option { min-height: 44px; cursor: pointer; }
+    .gps-fill-option input { width: 20px; height: 20px; accent-color: var(--led); }
     .lighting-controls input[type=color] { width: 54px; height: 36px; padding: 3px; border: 1px solid #475569; border-radius: 7px; background: #111827; }
     .led-presets { display: flex; gap: 10px; }
     .led-presets button { width: 36px; height: 36px; border: 2px solid #64748b; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 6px #0007; cursor: pointer; }
@@ -1201,23 +1203,24 @@
       <div class="settings-section-body">
       <label for="speedOffsetInput" style="display:block;font-size:13px;color:#cbd5e1">Speed offset (km/h)</label>
       <input class="text-input" id="speedOffsetInput" type="number" inputmode="decimal" min="-20" max="20" step="0.1" value="0" style="width:100%;margin:8px 0 12px" />
-      <label for="speedPercentInput" style="display:block;font-size:13px;color:#cbd5e1">Speed correction (%)</label>
-      <input class="text-input" id="speedPercentInput" type="number" inputmode="decimal" min="-20" max="20" step="0.1" value="0" style="width:100%;margin:8px 0 12px" />
-      <button class="action-btn primary" id="speedCalibrationSaveBtn" type="button">Apply speed adjustment</button>
-      <button class="action-btn" id="speedCalibrationResetBtn" type="button">Reset speed adjustment</button>
+      <button class="action-btn primary" id="speedCalibrationSaveBtn" type="button">Apply speed offset</button>
+      <button class="action-btn" id="speedCalibrationResetBtn" type="button">Reset speed offset</button>
+      <p class="gps-meta" id="legacySpeedCorrection" hidden></p>
       <details style="margin-top:12px">
         <summary>Offset calculator</summary>
         <div class="lighting-controls">
           <label for="calculatorGpsSpeed">Raw GPS speed (km/h)</label>
-          <input class="text-input" id="calculatorGpsSpeed" type="number" inputmode="decimal" min="0.1" step="any" />
+          <input class="text-input" id="calculatorGpsSpeed" type="number" inputmode="decimal" min="0.1" step="any" aria-describedby="calculatorGpsStatus" />
+          <label class="gps-fill-option">Use live GPS speed <input id="calculatorLiveGps" type="checkbox" autocomplete="off" /></label>
+          <p class="gps-meta" id="calculatorGpsStatus" role="status" hidden></p>
           <label for="calculatorVehicleSpeed">Vehicle speedometer (km/h)</label>
           <input class="text-input" id="calculatorVehicleSpeed" type="number" inputmode="decimal" min="0.1" step="any" />
           <button class="action-btn primary" id="calculateOffsetBtn" type="button">Calculate and apply offset</button>
-          <p class="gps-meta" id="offsetCalculatorResult" role="status">Enter readings taken at the same steady speed. The calculation uses your saved percentage correction.</p>
+          <p class="gps-meta" id="offsetCalculatorResult" role="status">Use two readings taken at the same steady speed.</p>
         </div>
       </details>
       <p id="speedCalibrationPreview" class="gps-meta" aria-live="polite"></p>
-      <p class="gps-meta" style="margin-bottom:16px">Vehicle GPS only. Display = GPS × (1 + correction ÷ 100) + offset. Zero remains zero. The adjustment also applies to new odometer and trip distance. Saved distances stay as recorded. Compare steady speeds with a passenger; adjust while parked.</p>
+      <p class="gps-meta" style="margin-bottom:16px">The offset adds or subtracts a fixed speed in Vehicle GPS mode. Zero remains zero. The offset also applies to new odometer and trip distance. Compare steady speeds with a passenger and apply the offset while parked.</p>
       </div>
     </details>
 
@@ -1318,9 +1321,9 @@
             <p>To match an existing odometer reading, enter the whole number and one decimal place, then tap <strong>Calibrate</strong>. For example, entering <strong>12.3</strong> sets the main wheels to 12 and the red wheel to 3.</p>
           </details>
           <details><summary>Match the vehicle speedometer</summary>
-            <p><strong>Offset</strong> adds or subtracts a fixed number of km/h. <strong>Percentage correction</strong> scales the reading. The app multiplies the GPS speed by the percentage correction first, then adds the offset. A stopped reading remains zero.</p>
-            <ol><li>Have a passenger compare raw GPS and vehicle readings at the same steady speed.</li><li>While parked, open <strong>Match vehicle speed → Offset calculator</strong> and enter both readings.</li><li>Tap <strong>Calculate and apply offset</strong>. The calculator accounts for your saved percentage correction.</li></ol>
-            <p>If GPS shows 50 and the dashboard shows 55 km/h, use +5 km/h with no percentage correction. If the difference grows proportionally with speed, use a percentage. These adjustments apply to Vehicle GPS speed and future recorded vehicle distance. <strong>Reset speed adjustment</strong> clears both speed corrections.</p>
+            <p><strong>Offset</strong> adds or subtracts a fixed number of km/h. If GPS shows 50 and the vehicle shows 55 km/h, the offset is +5 km/h.</p>
+            <ol><li>Have a passenger compare raw GPS and vehicle readings at the same steady speed.</li><li>In <strong>Match vehicle speed → Offset calculator</strong>, use <strong>Use live GPS speed</strong> to fill the GPS field. Switch it off to keep the reading for later.</li><li>While parked, enter the matching vehicle reading and tap <strong>Calculate and apply offset</strong>. You can also enter both readings manually.</li></ol>
+            <p>The offset applies to Vehicle GPS speed and future recorded distance. <strong>Reset speed offset</strong> restores the original GPS speed.</p>
           </details>
           <details><summary>Calibrate distance against a known route</summary>
             <ol><li>Choose a trip and note or reset its starting distance. Drive a route of known length in Vehicle GPS mode using your current settings.</li><li>Open <strong>Trip and odometer → Distance calibration</strong>. Enter the known distance and the app’s recorded distance in the same unit.</li><li>Tap <strong>Calculate and apply</strong>. The app adjusts the current multiplier by the ratio of known to recorded distance.</li></ol>
@@ -1353,6 +1356,7 @@
       const START_DEG = 135;
       const END_DEG = 405;
       const SWEEP_DEG = END_DEG - START_DEG;
+      const GPS_SPEED_HOLD_MS = 2500;
       const GPS_NEEDLE_TIME = 0.32;
       const DEMO_NEEDLE_TIME = 0.16;
       const ACCELERATION_NEEDLE_TIME = 0.24;
@@ -1406,7 +1410,7 @@
         guidedTutorialSeen: false,
         distanceFactor: 1,
         speedOffset: 0,
-        speedPercent: 0,
+        speedPercent: 0, // Previously saved percentages apply until the offset is changed.
         scaleMode: "adaptive",
         topSpeeds: { vehicle: 240, walking: 25 },
         theme: "day",
@@ -1427,7 +1431,7 @@
           if (Number.isInteger(saved.accelerationMax) && saved.accelerationMax >= 1 && saved.accelerationMax <= 20) state.accelerationMax = saved.accelerationMax;
           if (Number.isFinite(saved.distanceFactor) && saved.distanceFactor >= 0.5 && saved.distanceFactor <= 2) state.distanceFactor = saved.distanceFactor;
           if (Number.isFinite(saved.speedOffset) && Math.abs(saved.speedOffset) <= 20) state.speedOffset = saved.speedOffset;
-          if (Number.isFinite(saved.speedPercent) && Math.abs(saved.speedPercent) <= 20) state.speedPercent = saved.speedPercent;
+          state.speedPercent = Number.isFinite(saved.speedPercent) && Math.abs(saved.speedPercent) <= 20 ? saved.speedPercent : 0;
           if (saved.scaleMode === 'fixed' || saved.scaleMode === 'adaptive') state.scaleMode = saved.scaleMode;
           for (const mode of ['vehicle','walking']) { const max = saved.topSpeeds?.[mode]; if (Number.isFinite(max) && max >= (mode === 'vehicle' ? 20 : 5) && max <= (mode === 'vehicle' ? 400 : 50)) state.topSpeeds[mode] = Math.round(max); }
           if (saved.theme === 'day' || saved.theme === 'night') state.theme = saved.theme;
@@ -1540,6 +1544,9 @@
       const resetTripBtn = el("resetTripBtn");
       const calibrateInput = el("calibrateInput");
       const calibrateSaveBtn = el("calibrateSaveBtn");
+      const calculatorGpsSpeed = el("calculatorGpsSpeed");
+      const calculatorLiveGps = el("calculatorLiveGps");
+      const calculatorGpsStatus = el("calculatorGpsStatus");
       const wakeToggleBtn = el("wakeToggleBtn");
       const wakeStatus = el("wakeStatus");
       const toast = el("toast");
@@ -1823,8 +1830,21 @@
         return '<svg class="speed-digit' + (small ? ' decimal-digit' : '') + '" viewBox="0 0 20 47" aria-hidden="true">' +
           Object.entries(segmentShapes).map(([key,points]) => '<polygon class="speed-segment' + (segmentDigits[number].includes(key) ? ' lit' : '') + '" points="' + points + '"/>').join('') + '</svg>';
       }
-      function calculateSpeedOffset(gps, vehicle, percent) {
-        return Math.round((vehicle - gps * (1 + percent / 100)) * 10) / 10;
+      function syncCalculatorGpsSpeed() {
+        const useLiveGps = calculatorLiveGps.checked;
+        calculatorGpsSpeed.readOnly = useLiveGps;
+        calculatorGpsStatus.hidden = !useLiveGps;
+        if (!useLiveGps) return;
+
+        // The dashboard may briefly hold a speed after a weak or stopped fix.
+        const freshSpeed = watchId !== null && previousGpsSpeed !== null &&
+          previousGpsSpeed.timestamp === lastTripSample &&
+          Date.now() - previousGpsSpeed.timestamp < GPS_SPEED_HOLD_MS;
+        calculatorGpsSpeed.value = freshSpeed ? previousGpsSpeed.speed.toFixed(1) : "";
+        const message = freshSpeed ? "Live GPS. Turn off to keep this reading."
+          : watchId === null ? "Start GPS tracking to fill this field."
+            : "Waiting for a fresh GPS speed above zero.";
+        if (calculatorGpsStatus.textContent !== message) calculatorGpsStatus.textContent = message;
       }
       function adjustedSpeed(raw, offset, percent) {
         if (!Number.isFinite(raw) || raw <= 0) return 0;
@@ -1861,7 +1881,19 @@
       }
       function syncSpeedCalibration() {
         el('speedOffsetInput').value = state.speedOffset;
-        el('speedPercentInput').value = state.speedPercent;
+        const previousCorrection = el('legacySpeedCorrection');
+        previousCorrection.hidden = state.speedPercent === 0;
+        if (state.speedPercent !== 0) {
+          previousCorrection.textContent = 'A saved ' + state.speedPercent + '% correction is active. Applying or resetting the speed offset clears it.';
+        }
+      }
+      function applySpeedOffset(offset) {
+        state.speedOffset = Math.round(offset * 10) / 10;
+        state.speedPercent = 0;
+        resetScaleDecrease();
+        saveState();
+        syncSpeedCalibration();
+        render();
       }
       function renderSpeed() {
         const speed = Math.min(999.9, Math.max(0, displaySpeedKmh()));
@@ -1943,8 +1975,9 @@
         const active = watchId !== null && state.mode === 'vehicle';
         el('speedCalibrationPreview').textContent = active
           ? 'GPS ' + currentSpeedKmh.toFixed(1) + ' → Display ' + displayedSpeed.toFixed(1) + ' km/h'
-          : 'Saved: ' + (state.speedOffset >= 0 ? '+' : '') + state.speedOffset + ' km/h, ' + (state.speedPercent >= 0 ? '+' : '') + state.speedPercent + '% · applies to vehicle GPS';
+          : 'Saved offset: ' + (state.speedOffset >= 0 ? '+' : '') + state.speedOffset + ' km/h';
         renderSpeed();
+        syncCalculatorGpsSpeed();
         sliderReadout.textContent = `${spdText} km/h`;
         const trip = demoInterval === null ? state.trips[state.activeTrip] : demoTrip;
         if (!sweepActive) {
@@ -2059,7 +2092,7 @@
           currentSpeedKmh = 0;
           if (el("statusText").textContent === "GPS HELD") setStatus("GPS WEAK", "demo");
           render();
-        }, 2500);
+        }, GPS_SPEED_HOLD_MS);
       }
 
       function syncGpsAction(active) {
@@ -2078,6 +2111,7 @@
           gpsStatusMsg.textContent = 'Waiting for an accurate GPS fix.';
           lastFix = null;
           lastTripSample = null;
+          syncCalculatorGpsSpeed();
         }, 3500);
       }
 
@@ -2180,6 +2214,7 @@
           },
           { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
         );
+        syncCalculatorGpsSpeed();
       }
 
       function stopDemo() {
@@ -2554,39 +2589,41 @@
           window.ReactNativeWebView.postMessage(JSON.stringify({type:'stopOverlay'}));
         });
       }
+      calculatorLiveGps.addEventListener("change", syncCalculatorGpsSpeed);
       el('calculateOffsetBtn').addEventListener('click', () => {
-        const gps = el('calculatorGpsSpeed').valueAsNumber;
+        syncCalculatorGpsSpeed();
+        const gps = calculatorGpsSpeed.valueAsNumber;
         const vehicle = el('calculatorVehicleSpeed').valueAsNumber;
         const result = el('offsetCalculatorResult');
+        if (calculatorLiveGps.checked && !Number.isFinite(gps)) {
+          result.textContent = calculatorGpsStatus.textContent;
+          return;
+        }
         if (!Number.isFinite(gps) || !Number.isFinite(vehicle) || gps <= 0 || vehicle <= 0) {
           result.textContent = 'Enter two speeds above zero.';
           return;
         }
-        const offset = calculateSpeedOffset(gps, vehicle, state.speedPercent);
+        const offset = Math.round((vehicle - gps) * 10) / 10;
         if (Math.abs(offset) > 20) {
           result.textContent = 'The calculated offset is outside the supported range of −20 to +20 km/h. Check your readings.';
           return;
         }
-        state.speedOffset = offset;
-        resetScaleDecrease();
-        saveState();
-        el('speedOffsetInput').value = offset;
-        render();
+        applySpeedOffset(offset);
         result.textContent = 'Saved offset: ' + (offset >= 0 ? '+' : '') + offset.toFixed(1) + ' km/h';
       });
       el('speedCalibrationSaveBtn').addEventListener('click', () => {
-        const offsetText = el('speedOffsetInput').value.trim(), percentText = el('speedPercentInput').value.trim();
-        const offset = Number(offsetText), percent = Number(percentText);
-        if (!offsetText || !percentText || !Number.isFinite(offset) || !Number.isFinite(percent) || Math.abs(offset) > 20 || Math.abs(percent) > 20) {
-          showToast('Enter an offset and percentage between −20 and +20'); return;
+        const offsetText = el('speedOffsetInput').value.trim();
+        const offset = Number(offsetText);
+        if (!offsetText || !Number.isFinite(offset) || Math.abs(offset) > 20) {
+          showToast('Enter an offset between −20 and +20 km/h');
+          return;
         }
-        state.speedOffset = Math.round(offset * 10) / 10;
-        state.speedPercent = Math.round(percent * 10) / 10;
-        resetScaleDecrease(); saveState(); syncSpeedCalibration(); render(); showToast('Speed adjustment saved');
+        applySpeedOffset(offset);
+        showToast('Speed offset saved');
       });
       el('speedCalibrationResetBtn').addEventListener('click', () => {
-        state.speedOffset = 0; state.speedPercent = 0;
-        resetScaleDecrease(); saveState(); syncSpeedCalibration(); render(); showToast('Original GPS speed restored');
+        applySpeedOffset(0);
+        showToast('Original GPS speed restored');
       });
       el('accelRangeSaveBtn').addEventListener('click', () => {
         const min = el('accelMinInput').valueAsNumber;
