@@ -382,7 +382,6 @@
     #needleGroup {
       transform-origin: 200px 200px;
       transform: rotate(-135deg);
-      transition: transform var(--needle-duration, 140ms) cubic-bezier(0.25, 0.6, 0.35, 1);
       will-change: transform;
     }
 
@@ -709,9 +708,8 @@
     .accel-dial svg { display:block; width:100%; height:100%; overflow:visible; }
     .accel-dial text { fill:currentColor; font:700 9px system-ui; text-anchor:middle; }
     .accel-dial path { fill:none; stroke:currentColor; stroke-width:1; opacity:.55; }
-    #accelNeedle { transform-origin:60px 41px; transition:transform 250ms ease-out; }
+    #accelNeedle { transform-origin:60px 41px; }
     body.night .accel-dial { color:var(--led); }
-    @media (prefers-reduced-motion:reduce) { #accelNeedle { transition:none; } }
     .settings-section > summary { cursor: pointer; min-height: 36px; padding: 8px 0; font-weight: 700; }
     .settings-section > summary::marker { color: var(--led); }
     .settings-section[open] > summary { border-bottom: 1px solid #334155; }
@@ -1350,6 +1348,9 @@
       const START_DEG = 135;
       const END_DEG = 405;
       const SWEEP_DEG = END_DEG - START_DEG;
+      const GPS_NEEDLE_TIME = 0.32;
+      const DEMO_NEEDLE_TIME = 0.16;
+      const ACCELERATION_NEEDLE_TIME = 0.24;
 
       const MODES = {
         vehicle: {
@@ -1507,7 +1508,9 @@
       const redlineArc = el("redlineArc");
       const ticksLayer = el("ticksLayer");
       const labelsLayer = el("labelsLayer");
-      const needleGroup = el("needleGroup");
+      const reducedNeedleMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const speedNeedle = createNeedle(el("needleGroup"), -135, -135, -135 + SWEEP_DEG);
+      const accelerationNeedle = createNeedle(el("accelNeedle"), 0, -75, 75);
 
       const modeBadge = el("modeBadge");
       const scaleHint = el("scaleHint");
@@ -1535,6 +1538,51 @@
       const wakeToggleBtn = el("wakeToggleBtn");
       const wakeStatus = el("wakeStatus");
       const toast = el("toast");
+
+      function createNeedle(element, angle, minimum, maximum) {
+        return {element, angle, minimum, maximum, target: angle, velocity: 0, timeConstant: 0, frame: null, lastFrameTime: 0};
+      }
+      function paintNeedle(needle, angle) {
+        needle.angle = angle;
+        needle.element.style.transform = "rotate(" + angle.toFixed(2) + "deg)";
+      }
+      function stopNeedleMotion(needle) {
+        if (needle.frame !== null) cancelAnimationFrame(needle.frame);
+        needle.frame = null;
+        needle.velocity = 0;
+      }
+      function setNeedleTarget(needle, target, timeConstant) {
+        needle.target = target;
+        needle.timeConstant = timeConstant;
+        if (reducedNeedleMotion.matches) {
+          stopNeedleMotion(needle);
+          paintNeedle(needle, target);
+        } else if (needle.frame === null && needle.angle !== target) {
+          needle.lastFrameTime = performance.now();
+          needle.frame = requestAnimationFrame(now => animateNeedle(needle, now));
+        }
+      }
+      function animateNeedle(needle, now) {
+        const elapsed = Math.max(0, (now - needle.lastFrameTime) / 1000);
+        needle.lastFrameTime = now;
+        // A critically damped step preserves velocity when the target changes.
+        const rate = 1 / needle.timeConstant;
+        const error = needle.angle - needle.target;
+        const momentum = needle.velocity + rate * error;
+        const decay = Math.exp(-rate * elapsed);
+        const angle = needle.target + (error + momentum * elapsed) * decay;
+        const velocity = (needle.velocity - rate * momentum * elapsed) * decay;
+        if (reducedNeedleMotion.matches || (Math.abs(angle - needle.target) < 0.02 && Math.abs(velocity) < 0.2)) {
+          needle.frame = null;
+          needle.velocity = 0;
+          paintNeedle(needle, needle.target);
+          return;
+        }
+        const bounded = Math.max(needle.minimum, Math.min(needle.maximum, angle));
+        needle.velocity = bounded === angle ? velocity : 0;
+        paintNeedle(needle, bounded);
+        needle.frame = requestAnimationFrame(next => animateNeedle(needle, next));
+      }
 
       function polarToXY(cx, cy, r, deg) {
         const rad = (deg * Math.PI) / 180;
@@ -1878,14 +1926,13 @@
       }
       function render() {
         applyLighting();
-        el('accelNeedle').style.transform = 'rotate(' + accelerationAngle(acceleration, state.accelerationMin, state.accelerationMax) + 'deg)';
+        setNeedleTarget(accelerationNeedle, accelerationAngle(acceleration, state.accelerationMin, state.accelerationMax), ACCELERATION_NEEDLE_TIME);
         el('accelDial').setAttribute('aria-label', 'Acceleration: ' + acceleration.toFixed(1) + ' meters per second squared');
         const displayedSpeed = displaySpeedKmh();
         updateAdaptiveScale(displayedSpeed);
         const clamped = Math.max(0, Math.min(currentScaleMax, displayedSpeed));
         const angle = -135 + (clamped / currentScaleMax) * SWEEP_DEG;
-        needleGroup.style.setProperty('--needle-duration', watchId === null ? '140ms' : '750ms');
-        if (!sweepActive) needleGroup.style.transform = `rotate(${angle.toFixed(2)}deg)`;
+        if (!sweepActive) setNeedleTarget(speedNeedle, angle, watchId === null ? DEMO_NEEDLE_TIME : GPS_NEEDLE_TIME);
 
         const spdText = currentSpeedKmh.toFixed(1);
         const active = watchId !== null && state.mode === 'vehicle';
@@ -2199,13 +2246,12 @@
           if (host.wheelMotion) cancelAnimationFrame(host.wheelMotion.frame);
           host.wheelMotion = null;
         }
-        needleGroup.style.transition = '';
         render();
       }
       function startupSweep() {
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         sweepActive = true;
-        needleGroup.style.transition = 'none';
+        stopNeedleMotion(speedNeedle);
         const wheelChecks = [odoValue, tripValue].map(host => {
           if (host.wheelMotion) cancelAnimationFrame(host.wheelMotion.frame);
           const distance = host === odoValue ? state.odoMeters : state.trips[state.activeTrip].meters;
@@ -2227,7 +2273,7 @@
             const p = Math.min(1, (elapsed - 1250) / 1100);
             amount = 1 - p * p * (3 - 2 * p);
           }
-          needleGroup.style.transform = 'rotate(' + (-135 + amount * SWEEP_DEG) + 'deg)';
+          paintNeedle(speedNeedle, -135 + amount * SWEEP_DEG);
           wheelChecks.forEach(wheels => wheels.forEach(({strip,actual}) => {
             // Advance every wheel together, pause on all nines, then roll forward home.
             const position = elapsed < 1250
