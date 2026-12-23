@@ -13,7 +13,7 @@
   let client, token, expires = 0, pending, busy = false;
   const tripFields = ['meters', 'seconds', 'statsMeters', 'statsSeconds', 'movingSeconds', 'topSpeed', 'highestElevation'];
   const settings = ['mode', 'odoMeters', 'tripMeters', 'activeTrip', 'accelerationMin', 'accelerationMax',
-    'distanceFactor', 'speedOffset', 'speedPercent', 'scaleMode', 'theme', 'brightness', 'ledColor',
+    'distanceFactor', 'speedOffset', 'speedPercent', 'speedCalibrationMode', 'scaleMode', 'theme', 'brightness', 'headingSize', 'headingHeight', 'speedSize', 'speedHeight', 'ledColor', 'dayLedColor', 'cameraTransparency', 'cameraBackgroundTransparency',
     'distanceUnit', 'showDecimal'];
 
   function projectTrip(trip) {
