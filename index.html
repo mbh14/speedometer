@@ -1548,27 +1548,70 @@
     body[data-weather="clear"][data-weather-day="day"] .weather-scene::before {
       background: radial-gradient(ellipse at 78% 8%, #fff0ae92, #ffc46b47 9%, transparent 37%);
     }
-    body[data-weather="cloud"] .weather-scene::before,
-    body[data-weather="cloud"] .weather-scene::after {
-      inset: -7% -35% auto;
-      height: 49%;
-      background: radial-gradient(ellipse at 23% 38%, #cee2ef62, transparent 29%),
-        radial-gradient(ellipse at 42% 24%, #a5bbc86f, transparent 36%),
-        radial-gradient(ellipse at 68% 39%, #98aec568, transparent 29%),
-        radial-gradient(ellipse at 84% 17%, #b7c9d76b, transparent 34%);
+    .weather-clouds {
+      position: absolute;
+      inset: 0;
+      --cloud-lit: #dcecf8;
+      --cloud-shade: #879bab;
+      --cloud-wisp: #d4e5f1;
+    }
+    body[data-weather-day="night"] .weather-clouds {
+      --cloud-lit: #8b9dc1;
+      --cloud-shade: #4b5775;
+      --cloud-wisp: #aab6d6;
+    }
+    body:is([data-weather="rain"], [data-weather="storm"], [data-cloud-type="overcast"]) .weather-clouds {
+      --cloud-lit: #98a8b6;
+      --cloud-shade: #4e6177;
+      --cloud-wisp: #a9bbcb;
+    }
+    body[data-weather="storm"] .weather-clouds {
+      --cloud-lit: #898caf;
+      --cloud-shade: #393651;
+      --cloud-wisp: #9799c9;
+    }
+    .weather-clouds span {
+      position: absolute;
+      inset: -4% -27% auto;
+      height: 42%;
       animation: weather-cloud-drift var(--cloud-drift-time, 34s) ease-in-out infinite var(--cloud-drift-direction, alternate);
     }
-    body[data-weather="cloud"] .weather-scene::before { opacity: var(--weather-low-cloud, 1); }
-    body[data-weather="cloud"] .weather-scene::after {
-      top: 1%;
-      opacity: var(--weather-high-cloud, .55);
-      filter: blur(var(--weather-cloud-softness, 9px));
-      animation-duration: calc(var(--cloud-drift-time, 34s) * 1.5);
-      animation-direction: alternate-reverse;
+    .cloud-low {
+      opacity: var(--weather-low-cloud, 0);
+      background:
+        radial-gradient(ellipse 21% 37% at 21% 32%, var(--cloud-lit), transparent 100%),
+        radial-gradient(ellipse 19% 32% at 52% 17%, var(--cloud-lit), transparent 100%),
+        radial-gradient(ellipse 22% 40% at 80% 36%, var(--cloud-lit), transparent 100%),
+        radial-gradient(ellipse 48% 30% at 45% 51%, var(--cloud-shade), transparent 100%);
+      filter: blur(6px);
+    }
+    .cloud-mid {
+      opacity: var(--weather-mid-cloud, 0);
+      background: radial-gradient(ellipse 48% 31% at 60% 35%, var(--cloud-shade), transparent 100%),
+        radial-gradient(ellipse 42% 17% at 36% 28%, var(--cloud-lit), transparent 100%);
+      filter: blur(8px);
+      animation-duration: calc(var(--cloud-drift-time, 34s) * 1.45) !important;
+    }
+    .cloud-high {
+      opacity: var(--weather-high-cloud, 0);
+      background: radial-gradient(ellipse 34% 8% at 39% 21%, var(--cloud-wisp), transparent 100%),
+        radial-gradient(ellipse 21% 6% at 68% 18%, var(--cloud-wisp), transparent 100%),
+        radial-gradient(ellipse 31% 4% at 71% 29%, var(--cloud-wisp), transparent 100%);
+      transform: skewY(-9deg);
+      filter: blur(2px);
+      animation: weather-wisp-drift calc(var(--cloud-drift-time, 34s) * 1.85) ease-in-out infinite alternate-reverse !important;
+    }
+    body[data-cloud-type="overcast"] .cloud-low {
+      background: radial-gradient(ellipse 77% 55% at 52% 29%, var(--cloud-shade) 16%, transparent 100%),
+        radial-gradient(ellipse 52% 27% at 33% 15%, var(--cloud-lit), transparent 100%);
     }
     @keyframes weather-cloud-drift { from { transform: translateX(-15%); } to { transform: translateX(15%); } }
+    @keyframes weather-wisp-drift {
+      from { transform: translateX(-12%) skewY(-9deg); }
+      to { transform: translateX(12%) skewY(-9deg); }
+    }
     @media (prefers-reduced-motion: reduce) {
-      .weather-scene::before, .weather-scene::after { animation: none !important; }
+      .weather-scene::before, .weather-scene::after, .weather-clouds span { animation: none !important; }
     }
     body[data-weather="fog"] .weather-scene::before {
       background: radial-gradient(ellipse at 6% 50%, #b9ced662, transparent 55%), radial-gradient(ellipse at 96% 73%, #aebcc663, transparent 53%);
@@ -1655,7 +1698,7 @@
 </head>
 <body class="gps-unavailable">
   <video id="cameraPreview" playsinline muted autoplay hidden aria-hidden="true"></video>
-  <div class="weather-scene" aria-hidden="true"><div class="weather-sun"></div><canvas class="weather-moon" id="weatherMoon" width="80" height="80"></canvas><div class="weather-air"></div><div class="weather-temperature"></div></div>
+  <div class="weather-scene" aria-hidden="true"><div class="weather-sun"></div><canvas class="weather-moon" id="weatherMoon" width="80" height="80"></canvas><div class="weather-clouds"><span class="cloud-high"></span><span class="cloud-mid"></span><span class="cloud-low"></span></div><div class="weather-air"></div><div class="weather-temperature"></div></div>
   <canvas id="weatherGlass" hidden aria-hidden="true"></canvas>
   <div class="binnacle-hood" aria-hidden="true"></div>
 
@@ -2104,6 +2147,9 @@
           <option value="clear day mild">Sunny</option>
           <option value="clear night mild">Clear night</option>
           <option value="cloud day mild">Cloudy</option>
+          <option value="cloud day mild 0 0 puffy">Puffy low clouds</option>
+          <option value="cloud day mild 0 0 wispy">Wispy high clouds</option>
+          <option value="cloud day mild 0 0 overcast">Overcast</option>
           <option value="rain day mild">Rain</option>
           <option value="rain day mild 0 0.6">Drizzle</option>
           <option value="rain day mild 0 28">Downpour</option>
@@ -3376,7 +3422,7 @@
       let snowfallRate = 1;
 
       const weatherVisualProperties = [
-        '--weather-low-cloud', '--weather-high-cloud', '--weather-cloud-softness',
+        '--weather-low-cloud', '--weather-mid-cloud', '--weather-high-cloud',
         '--weather-sun-strength', '--weather-veil'
       ];
 
@@ -3397,9 +3443,11 @@
         const humidity = finite(current.relative_humidity_2m, 65);
         const visibility = finite(current.visibility, 5000);
         const style = document.body.style;
-        style.setProperty('--weather-low-cloud', String(Math.min(1, .25 + low * .007 + cloud * .003)));
-        style.setProperty('--weather-high-cloud', String(Math.min(.8, .15 + (mid + high) * .004)));
-        style.setProperty('--weather-cloud-softness', (6 + high * .08) + 'px');
+        const density = Math.max(0, Math.min(1, cloud / 100));
+        style.setProperty('--weather-low-cloud', String(Math.min(.78, low / 100 * (.45 + density * .35))));
+        style.setProperty('--weather-mid-cloud', String(Math.min(.68, mid / 100 * (.42 + density * .28))));
+        style.setProperty('--weather-high-cloud', String(Math.min(.67, high / 100 * (.45 + density * .22))));
+        document.body.dataset.cloudType = cloud >= 87 && low + mid >= 95 ? 'overcast' : 'layered';
         style.setProperty('--weather-sun-strength', String(Math.min(1, .42 + light / 850)));
         style.setProperty('--weather-veil', String(Math.min(1, .34 + (1 - Math.min(visibility, 10000) / 10000) * .43 +
           humidity / 500 + Math.max(0, 3 - dewGap) * .04)));
@@ -3983,6 +4031,7 @@
         delete document.body.dataset.weatherTemp;
         delete document.body.dataset.weatherWind;
         delete document.body.dataset.groundSnow;
+        delete document.body.dataset.cloudType;
         weatherVisualProperties.forEach(property => document.body.style.removeProperty(property));
         rainRate = 5;
         snowfallRate = 1;
@@ -4062,13 +4111,21 @@
       el('startWeatherDemo').addEventListener('click', () => {
         weatherDemoActive = true;
         weatherRequest?.abort();
-        const [scene, daylight, temperature, wind, demoRain] = el('weatherDemo').value.split(' ');
+        const [scene, daylight, temperature, wind, demoRain, cloudPreset] = el('weatherDemo').value.split(' ');
         document.body.dataset.weather = scene;
         document.body.dataset.weatherDay = daylight;
         updateWeatherMoon(Date.now());
         document.body.dataset.weatherTemp = temperature;
         applyWeatherWind(Number(wind));
-        applyWeatherDetail();
+        const clouds = {
+          puffy: { cloud_cover: 56, cloud_cover_low: 62, cloud_cover_mid: 10, cloud_cover_high: 7 },
+          wispy: { cloud_cover: 55, cloud_cover_low: 0, cloud_cover_mid: 5, cloud_cover_high: 80 },
+          overcast: { cloud_cover: 100, cloud_cover_low: 91, cloud_cover_mid: 88, cloud_cover_high: 27 }
+        };
+        const demoClouds = scene === 'clear' || scene === 'haze'
+          ? { cloud_cover: 0, cloud_cover_low: 0, cloud_cover_mid: 0, cloud_cover_high: 0 }
+          : scene === 'storm' ? clouds.overcast : undefined;
+        applyWeatherDetail(clouds[cloudPreset] || demoClouds);
         if (demoRain) rainRate = Number(demoRain);
         el('stopWeatherDemo').hidden = false;
         if (document.body.classList.contains('camera-mode')) stopCamera();
