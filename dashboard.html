@@ -3296,6 +3296,7 @@
       let glassWidth = 0;
       let glassHeight = 0;
       let weatherParticles = [];
+      const snowDeposits = new Map();
       let fogStrokes = [];
       let fogPointer = null;
       const fogReturnMs = 20000;
@@ -3323,14 +3324,78 @@
 
       function weatherParticle(now, index, initial = false) {
         const snow = glassScene === 'snow';
-        const { x, y } = !snow && index % 4 === 3
+        const { x, y } = snow ? sampleSnowLanding(index) : index % 4 === 3
           ? { x: Math.random() * glassWidth, y: Math.random() * glassHeight }
           : sampleInstrument(index);
         const size = .8 + Math.random() * 2.2;
         const fall = snow ? 75 + Math.random() * 140 : Math.max(160, y + 40 + Math.random() * 80);
         const duration = snow ? 4200 + Math.random() * 3500 : 1000 * fall / (650 + Math.random() * 650);
-        const linger = snow ? 2800 : 11000 + Math.random() * 16000;
+        const linger = snow ? 0 : 11000 + Math.random() * 16000;
         return { x, y, size, fall, duration, linger, start: now - (initial ? Math.random() * (duration + linger) : 0) };
+      }
+
+      function sampleSnowLanding(index) {
+        const target = weatherTargets[index % weatherTargets.length];
+        const bounds = document.querySelector(target).getBoundingClientRect();
+        if (index % 4 === 3 || !bounds.width || !bounds.height) {
+          return { x: Math.random() * glassWidth, y: glassHeight - 4 - Math.random() * 12 };
+        }
+        if (target === '.dial-shell' || target === '#needleGroup') {
+          const dial = document.querySelector('.dial-shell').getBoundingClientRect();
+          const angle = Math.PI * (1.12 + Math.random() * .76);
+          const radius = dial.width * (.465 + Math.random() * .025);
+          return { x: dial.left + dial.width / 2 + Math.cos(angle) * radius,
+            y: dial.top + dial.height / 2 + Math.sin(angle) * radius };
+        }
+        return { x: bounds.left + bounds.width * (.12 + Math.random() * .76), y: bounds.top + Math.random() * 4 };
+      }
+
+      function settleSnow(particle, now) {
+        const key = Math.round(particle.x / 13) + ':' + Math.round(particle.y / 9);
+        const deposit = snowDeposits.get(key);
+        const fresh = deposit ? deposit.amount * Math.max(0, 1 - (now - deposit.lastSnow) / snowMeltTime()) : 0;
+        snowDeposits.set(key, {
+          x: deposit?.x ?? particle.x, y: deposit?.y ?? particle.y,
+          amount: Math.min(6, fresh + particle.size * .65), lastSnow: now
+        });
+      }
+
+      function snowMeltTime() {
+        return document.body.dataset.weatherTemp === 'cold' ? 60000 : 34000;
+      }
+
+      function paintSnowDeposits(now) {
+        const meltMs = snowMeltTime();
+        for (const [key, deposit] of snowDeposits) {
+          const remaining = Math.max(0, 1 - (now - deposit.lastSnow) / meltMs);
+          if (!remaining) {
+            snowDeposits.delete(key);
+            continue;
+          }
+          const { x, y } = deposit;
+          const mass = deposit.amount * remaining;
+          if (remaining < .14) {
+            paintDroplet(x, y + 1, 1 + mass, .35 * remaining / .14);
+            continue;
+          }
+          const width = 3 + mass * 1.12;
+          const height = .9 + mass * .6;
+          const powder = glass.createLinearGradient(x, y - height, x, y + 1);
+          powder.addColorStop(0, '#f4faffbd');
+          powder.addColorStop(.58, '#e0efffc7');
+          powder.addColorStop(1, '#7399bd55');
+          glass.globalAlpha = Math.min(1, .4 + mass * .16);
+          glass.fillStyle = powder;
+          glass.beginPath();
+          glass.moveTo(x - width, y + .5);
+          glass.quadraticCurveTo(x - width * .48, y - height * 1.6, x + width * .07, y - height);
+          glass.quadraticCurveTo(x + width * .6, y - height * 1.1, x + width, y + .5);
+          glass.fill();
+          glass.fillStyle = '#ffffffb3';
+          glass.fillRect(x - width * .29, y - height * .74, 1, 1);
+          glass.fillRect(x + width * .25, y - height * .46, .7, .7);
+          glass.globalAlpha = 1;
+        }
       }
 
       function paintDroplet(x, y, size, alpha) {
@@ -3388,7 +3453,8 @@
 
       function paintPrecipitation(now) {
         const snow = glassScene === 'snow';
-        if (!snow) mergeRainBeads(now);
+        if (snow) paintSnowDeposits(now);
+        else mergeRainBeads(now);
         for (let i = 0; i < weatherParticles.length; i++) {
           const p = weatherParticles[i];
           if (p.runoff) {
@@ -3412,13 +3478,15 @@
           const age = now - p.start;
           const progress = age / p.duration;
           if (progress > 1) {
-            const settled = (age - p.duration) / p.linger;
             if (!snow) paintDroplet(p.x, p.y, p.size, .78);
-            else if (settled >= 1) weatherParticles[i] = weatherParticle(now, i);
-            else paintSnowflake(p.x, p.y, p.size * 1.4, i, .62 * (1 - settled));
+            else {
+              settleSnow(p, now);
+              weatherParticles[i] = weatherParticle(now, i);
+            }
             continue;
           }
-          const x = p.x - (1 - progress) * p.fall * .18 + (snow ? Math.sin(progress * 12 + i) * 10 * (1 - progress) : 0);
+          const x = p.x - (1 - progress) * p.fall * .18 +
+            (snow ? Math.sin(progress * 12 + i) * 10 * (1 - progress) + Math.sin(progress * 5) * 7 * (1 - progress) : 0);
           const y = p.y - (1 - progress) * p.fall;
           if (snow) {
             paintSnowflake(x, y, p.size * 1.5, progress * 2 + i, .52);
@@ -3582,6 +3650,7 @@
         if (glassScene === 'fog') {
           paintFog(now);
         } else if (stillWeather.matches) {
+          if (glassScene === 'snow') paintSnowDeposits(now);
           weatherParticles.forEach((p, i) => {
             if (glassScene === 'snow') paintSnowflake(p.x, p.y, p.size * 1.4, i, .54);
             else if (p.runoff) {
@@ -3622,6 +3691,10 @@
           const now = performance.now();
           weatherParticles = scene && scene !== 'fog'
             ? Array.from({ length: scene === 'snow' ? 32 : 64 }, (_, i) => weatherParticle(now, i, true)) : [];
+          snowDeposits.clear();
+          if (scene === 'snow' && stillWeather.matches) {
+            weatherParticles.forEach(particle => settleSnow(particle, now));
+          }
           fogStrokes = [];
           fogPointer = null;
           strike = null;
