@@ -201,18 +201,20 @@
     .instrument-layout {
       display: grid;
       --eta-slot-height: 84px;
+      --instrument-gap: 12px;
       grid-template-rows: var(--eta-slot-height) minmax(0, 1fr) var(--eta-slot-height);
       align-items: start;
-      gap: 12px;
+      gap: var(--instrument-gap);
       min-height: 0;
       padding-top: clamp(0px, calc((100dvh - 520px) * .16), 42px);
     }
     .gauge-slot {
+      --gauge-diameter: min(88vw, 100cqw, calc(100cqh - 48px), 420px);
+      position: relative;
       display: grid;
       grid-area: 2 / 1;
       place-items: center;
       align-content: center;
-      gap: 8px;
       align-self: stretch;
       min-width: 0;
       min-height: 0;
@@ -224,7 +226,7 @@
     /* SINGLE STRICTLY SQUARE DIAL CONTAINER — guarantees a mathematically perfect circle */
     .dial-shell {
       position: relative;
-      width: min(88vw, 100cqw, calc(100cqh - 36px), 420px);
+      width: var(--gauge-diameter);
       aspect-ratio: 1 / 1;
       border-radius: 50%;
       box-shadow:
@@ -253,7 +255,10 @@
     }
 
     .mode-badge {
-      position: relative;
+      position: absolute;
+      left: 50%;
+      bottom: calc((100% - var(--gauge-diameter)) / 4 - var(--instrument-gap) / 2);
+      transform: translate(-50%, 50%);
       z-index: 2;
       min-width: 112px;
       padding: 5px 13px;
@@ -270,6 +275,11 @@
       cursor: pointer;
     }
     .mode-badge::after { content: '⇄'; margin-left: 6px; }
+    .instrument-layout[data-panel="above"] .mode-badge {
+      top: calc((100% - var(--gauge-diameter)) / 4 - var(--instrument-gap) / 2);
+      bottom: auto;
+      transform: translate(-50%, -50%);
+    }
     .mode-badge:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
     .mode-badge.walking {
@@ -918,10 +928,10 @@
       }
       .instrument-layout {
         --eta-slot-height: 64px;
+        --instrument-gap: 6px;
         justify-self: center;
         width: min(100%, max(184px, calc(100% - 300px)));
         padding-top: 0;
-        gap: 6px;
       }
       .drive-instrument { padding: 2px 6px; gap: 1px; }
       .drive-instrument-value, #driveClock { font-size: 16px; }
