@@ -3525,8 +3525,6 @@
       let weatherTouch = null;
       let splashes = [];
       let scorch = null;
-      let tappedStrike = null;
-      let lastTouchStrike = -Infinity;
 
       function sampleInstrument(index) {
         const bounds = document.querySelector(weatherTargets[index % weatherTargets.length]).getBoundingClientRect();
@@ -3732,21 +3730,38 @@
         }
       }
 
+      function lightningChannel(start, end, roughness, depth) {
+        if (!depth) return [start, end];
+        const dx = end[0] - start[0];
+        const dy = end[1] - start[1];
+        const length = Math.hypot(dx, dy) || 1;
+        const jitter = (Math.random() - .5) * roughness;
+        const middle = [(start[0] + end[0]) / 2 - dy / length * jitter,
+          (start[1] + end[1]) / 2 + dx / length * jitter];
+        const left = lightningChannel(start, middle, roughness * .56, depth - 1);
+        return left.slice(0, -1).concat(lightningChannel(middle, end, roughness * .56, depth - 1));
+      }
+
+      function traceLightning(path) {
+        glass.beginPath();
+        glass.moveTo(...path[0]);
+        for (const point of path.slice(1)) glass.lineTo(...point);
+      }
+
       function paintLightning(now) {
         if (now >= nextStrike) {
-          const touchTarget = weatherTouch || tappedStrike;
+          const touchTarget = weatherTouch && Math.random() < .55 ? weatherTouch : null;
           const target = touchTarget || sampleInstrument(Math.floor(Math.random() * weatherTargets.length));
           const { x, y } = target;
-          const path = [[x + 44, Math.max(0, y - 145)]];
-          for (let step = 1; step < 6; step++) {
-            const progress = step / 6;
-            path.push([x + 44 * (1 - progress) + (Math.random() - .5) * 32, path[0][1] + (y - path[0][1]) * progress]);
-          }
-          path.push([x, y]);
-          const side = Math.random() < .5 ? -1 : 1;
-          const branches = [2, 4].map(index => {
-            const [bx, by] = path[index];
-            return [[bx, by], [bx + side * 14, by + 11], [bx + side * 11, by + 19], [bx + side * 26, by + 31]];
+          const start = [x + (Math.random() - .5) * 130, Math.max(0, y - 155 - Math.random() * 95)];
+          const path = lightningChannel(start, [x, y], 88, 5);
+          const branches = [6, 11, 17, 24].flatMap((index, branchIndex) => {
+            const root = path[index];
+            const side = branchIndex % 2 ? 1 : -1;
+            const length = 16 + Math.random() * (62 - branchIndex * 9);
+            const fork = lightningChannel(root, [root[0] + side * length, root[1] + length * .64], length * .58, 3);
+            const twig = fork[4];
+            return [fork, lightningChannel(twig, [twig[0] + side * length * .44, twig[1] + length * .28], length * .3, 2)];
           });
           strike = { x, y, path, branches, began: now };
           if (state.weatherFlash && window.speedometerWeatherFlashAvailable && !stillWeather.matches) {
@@ -3754,15 +3769,13 @@
           }
           if (touchTarget) {
             scorch = { x, y, began: now };
-            lastTouchStrike = now;
           }
-          tappedStrike = null;
-          nextStrike = now + 8000 + Math.random() * 7000;
+          nextStrike = now + 6500 + Math.random() * 14500;
         }
         if (!strike) return;
         const age = now - strike.began;
         if (age >= 800) return;
-        const envelope = Math.min(age / 110, 1) * (1 - age / 800);
+        const envelope = Math.min(age / 45, 1) * Math.exp(-age / 210);
         const { x, y, path, branches } = strike;
         glass.globalAlpha = envelope;
         const spill = glass.createRadialGradient(x, y, 0, x, y, 68);
@@ -3770,19 +3783,27 @@
         spill.addColorStop(1, '#94a6ff00');
         glass.fillStyle = spill;
         glass.fillRect(x - 68, y - 68, 136, 136);
-        glass.beginPath();
-        path.forEach(([px, py], i) => i ? glass.lineTo(px, py) : glass.moveTo(px, py));
-        glass.strokeStyle = '#737dff74';
-        glass.lineWidth = 5;
+        glass.lineJoin = 'round';
+        traceLightning(path);
+        glass.shadowColor = '#9696ff';
+        glass.shadowBlur = 11;
+        glass.strokeStyle = '#6274fa66';
+        glass.lineWidth = 5.5;
         glass.stroke();
-        glass.strokeStyle = '#e7efffba';
-        glass.lineWidth = 1.15;
+        glass.shadowBlur = 4;
+        glass.strokeStyle = '#a7baffcf';
+        glass.lineWidth = 2.4;
         glass.stroke();
-        glass.beginPath();
-        branches.forEach(branch => branch.forEach(([px, py], i) => i ? glass.lineTo(px, py) : glass.moveTo(px, py)));
-        glass.strokeStyle = '#bacbff86';
-        glass.lineWidth = .7;
+        glass.shadowBlur = 0;
+        glass.strokeStyle = '#fcfaff';
+        glass.lineWidth = .95;
         glass.stroke();
+        branches.forEach((branch, index) => {
+          traceLightning(branch);
+          glass.strokeStyle = index % 2 ? '#9eb7ff72' : '#c0caffba';
+          glass.lineWidth = index % 2 ? .45 : .78;
+          glass.stroke();
+        });
         glass.globalAlpha = 1;
       }
 
@@ -3924,8 +3945,7 @@
           splashes = [];
           scorch = null;
           weatherTouch = null;
-          tappedStrike = null;
-          nextStrike = now + 1500;
+          nextStrike = now + 2200 + Math.random() * 4800;
         }
         if (visible && !glassFrame) glassFrame = requestAnimationFrame(drawWeatherGlass);
       }
@@ -3942,15 +3962,6 @@
         const { clientX: x, clientY: y, pointerId: id } = event;
         weatherTouch = { x, y, id, splashedAt: now };
         splashes.push({ x, y, began: now, angle: Math.random() * 2 * Math.PI });
-        if (glassScene === 'storm' && now - lastTouchStrike >= 1800) {
-          if (stillWeather.matches) {
-            scorch = { x, y, began: now };
-            lastTouchStrike = now;
-          } else {
-            tappedStrike = { x, y };
-            nextStrike = now;
-          }
-        }
         if (!glassFrame) glassFrame = requestAnimationFrame(drawWeatherGlass);
       }, { passive: true });
       window.addEventListener('pointermove', event => {
