@@ -214,6 +214,12 @@
       min-height: 0;
       container-type: size;
     }
+    .instrument-layout[data-panel="below"] { grid-template-rows: minmax(0, 1fr) auto; }
+    .instrument-layout[data-panel="below"] .drive-tools { grid-row: 2; }
+    .instrument-layout[data-panel="below"] .gauge-slot { grid-row: 1; place-items: end center; }
+    .instrument-layout[data-panel="hidden"] { grid-template-rows: minmax(0, 1fr); padding-top: 0; }
+    .instrument-layout[data-panel="hidden"] .drive-tools { display: none; }
+    .instrument-layout[data-panel="hidden"] .gauge-slot { place-items: center; }
 
     /* SINGLE STRICTLY SQUARE DIAL CONTAINER — guarantees a mathematically perfect circle */
     .dial-shell {
@@ -922,15 +928,7 @@
     }
     @media (orientation: landscape) {
       .instrument-layout {
-        grid-template: minmax(0, 1fr) / minmax(112px, 1fr) minmax(0, 2.4fr) minmax(112px, 1fr);
-        align-items: center;
         padding-top: 0;
-      }
-      .drive-tools {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: 48px minmax(0, 1fr);
-        width: min(174px, 100%);
-        height: 136px;
       }
       .gauge-slot { place-items: center; }
     }
@@ -1488,7 +1486,7 @@
   </button>
 
   <main class="stage">
-    <div class="instrument-layout">
+    <div class="instrument-layout" id="instrumentLayout">
       <div class="drive-tools">
         <div class="drive-instrument">
           <span class="drive-instrument-label" aria-hidden="true">Time</span>
@@ -1889,6 +1887,12 @@
       <span id="wakeStatus" role="status" class="settings-sr-only">Off</span>
       <button class="action-btn" id="decimalToggleBtn" type="button" aria-pressed="true">Speed decimals: ON</button>
       <button class="action-btn" id="clockFormatBtn" type="button">Clock: System</button>
+      <label for="timeEtaPlacement">Time and ETA panel</label>
+      <select id="timeEtaPlacement">
+        <option value="hidden">Hidden</option>
+        <option value="above" selected>Above dial</option>
+        <option value="below">Below dial</option>
+      </select>
       <button class="action-btn" id="wakeToggleBtn" type="button">Screen awake: OFF</button>
       </div>
     </details>
@@ -2135,7 +2139,8 @@
         cameraBackgroundTransparency: 0,
         distanceUnit: "km",
         showDecimal: true,
-        clockFormat: 'system'
+        clockFormat: 'system',
+        timeEtaPlacement: 'above'
       };
 
       const readoutControls = {
@@ -2151,6 +2156,7 @@
           state.guidedTutorialSeen = saved.guidedTutorialSeen === true;
           if (typeof saved.showDecimal === 'boolean') state.showDecimal = saved.showDecimal;
           if (['system', '12', '24'].includes(saved.clockFormat)) state.clockFormat = saved.clockFormat;
+          if (['hidden', 'above', 'below'].includes(saved.timeEtaPlacement)) state.timeEtaPlacement = saved.timeEtaPlacement;
           if (Number.isInteger(saved.accelerationMin) && saved.accelerationMin >= -20 && saved.accelerationMin <= -1) state.accelerationMin = saved.accelerationMin;
           if (Number.isInteger(saved.accelerationMax) && saved.accelerationMax >= 1 && saved.accelerationMax <= 20) state.accelerationMax = saved.accelerationMax;
           if (Number.isFinite(saved.distanceFactor) && saved.distanceFactor >= 0.5 && saved.distanceFactor <= 2) state.distanceFactor = saved.distanceFactor;
@@ -2944,6 +2950,8 @@
         syncScaleOptions(); syncFloatingPreview(); saveState(); render();
       }
       function applyLighting() {
+        el('instrumentLayout').dataset.panel = state.timeEtaPlacement;
+        el('timeEtaPlacement').value = state.timeEtaPlacement;
         const night = state.theme === 'night';
         const customDay = state.dayLedColor !== '#b7f5ff';
         const color = night ? state.ledColor : state.dayLedColor;
@@ -3197,6 +3205,11 @@
         state.clockFormat = { system: '12', 12: '24', 24: 'system' }[state.clockFormat];
         saveState();
         updateDriveTools();
+      });
+      el('timeEtaPlacement').addEventListener('change', event => {
+        state.timeEtaPlacement = event.target.value;
+        saveState();
+        render();
       });
       el('closeRouteBtn').addEventListener('click', () => routePanel.close());
       el('startRouteBtn').hidden = !routeEndpoint;
