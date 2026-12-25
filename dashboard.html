@@ -1613,7 +1613,7 @@
       background: radial-gradient(ellipse at 75% 8%, #b7b5fb6b, transparent 29%), linear-gradient(155deg, #302b5e9e, transparent 78%);
     }
     body[data-weather="snow"] .weather-scene::before { background: linear-gradient(#7aafd760, transparent 80%); }
-    #weatherGlass {
+    #weatherGlass, #stormLight {
       position: fixed;
       inset: 0;
       width: 100%;
@@ -1621,7 +1621,8 @@
       z-index: 43;
       pointer-events: none;
     }
-    body.camera-mode #weatherGlass { display: none; }
+    #stormLight { z-index: 42; mix-blend-mode: screen; }
+    body.camera-mode :is(#weatherGlass, #stormLight) { display: none; }
     body:is([data-weather="fog"], [data-weather="rain"], [data-weather="storm"]) .stage { touch-action: none; }
     body[data-weather-temp="hot"] .weather-scene { box-shadow: inset 0 -18vh 22vh -17vh #f48a3b9e; }
     body[data-weather-temp="cold"] .weather-scene { box-shadow: inset 0 -18vh 22vh -17vh #7cc8ff9e; }
@@ -1684,6 +1685,7 @@
   <video id="cameraPreview" playsinline muted autoplay hidden aria-hidden="true"></video>
   <div class="weather-scene" aria-hidden="true"><div class="weather-sun"></div><canvas class="weather-moon" id="weatherMoon" width="80" height="80"></canvas><div class="weather-clouds"><span class="cloud-high"></span><span class="cloud-mid"></span><span class="cloud-low"></span></div><div class="weather-air"></div><div class="weather-temperature"></div></div>
   <canvas id="weatherGlass" hidden aria-hidden="true"></canvas>
+  <canvas id="stormLight" hidden aria-hidden="true"></canvas>
   <div class="binnacle-hood" aria-hidden="true"></div>
 
   <button class="status-pill" id="statusPill" type="button" aria-label="Start GPS" aria-describedby="statusText gpsSignalDescription">
@@ -3701,6 +3703,79 @@
       }
       const weatherGlass = el('weatherGlass');
       const glass = weatherGlass.getContext('2d');
+      const stormLight = el('stormLight');
+      let stormRenderer;
+      stormLight.addEventListener('webglcontextlost', event => {
+        event.preventDefault();
+        stormLight.hidden = true;
+      });
+      stormLight.addEventListener('webglcontextrestored', () => { stormRenderer = undefined; });
+
+      function createStormRenderer() {
+        const gl = stormLight.getContext('webgl', { alpha: true, antialias: false, powerPreference: 'low-power' });
+        if (!gl) return null;
+        const program = gl.createProgram();
+        const sources = [
+          [gl.VERTEX_SHADER, 'attribute vec2 corner; void main(){gl_Position=vec4(corner,0.0,1.0);}'],
+          [gl.FRAGMENT_SHADER, `
+            precision mediump float;
+            uniform vec2 resolution;
+            uniform vec2 channel[9];
+            uniform float energy;
+            void main() {
+              vec2 p = vec2(gl_FragCoord.x, resolution.y - gl_FragCoord.y) / resolution;
+              vec2 scale = vec2(resolution.x / resolution.y, 1.0);
+              float glow = 0.0;
+              for (int i=0; i<8; i++) {
+                vec2 a = (channel[i] - p) * scale;
+                vec2 d = (channel[i+1] - channel[i]) * scale;
+                float t = clamp(-dot(a,d) / max(dot(d,d), .00001), 0.0, 1.0);
+                float dist = length(a + d*t);
+                glow = max(glow, exp(-dist*26.0)*.28 + exp(-dist*77.0)*.26);
+              }
+              float cloud = exp(-length((channel[0] - p)*scale)*7.0)*.26;
+              float ground = exp(-length((channel[8] - p)*scale)*11.0)*.22;
+              vec3 color = mix(vec3(.61,.66,1.0), vec3(.9,.95,1.0), glow);
+              float alpha = min(.57,(glow + cloud + ground)*energy);
+              gl_FragColor = vec4(color*alpha, alpha);
+            }`]
+        ];
+        for (const [type, source] of sources) {
+          const shader = gl.createShader(type);
+          gl.shaderSource(shader, source);
+          gl.compileShader(shader);
+          if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return null;
+          gl.attachShader(program, shader);
+          gl.deleteShader(shader);
+        }
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+        gl.useProgram(program);
+        const vertices = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+        const corner = gl.getAttribLocation(program, 'corner');
+        gl.enableVertexAttribArray(corner);
+        gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
+        const resolution = gl.getUniformLocation(program, 'resolution');
+        const channels = gl.getUniformLocation(program, 'channel[0]');
+        const energy = gl.getUniformLocation(program, 'energy');
+        const points = new Float32Array(18);
+        return (path, intensity) => {
+          if (gl.isContextLost()) return false;
+          for (let i = 0; i <= 8; i++) {
+            const [x, y] = path[Math.round(i * (path.length - 1) / 8)];
+            points[i * 2] = x / glassWidth;
+            points[i * 2 + 1] = y / glassHeight;
+          }
+          gl.viewport(0, 0, stormLight.width, stormLight.height);
+          gl.uniform2f(resolution, stormLight.width, stormLight.height);
+          gl.uniform2fv(channels, points);
+          gl.uniform1f(energy, intensity);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          return true;
+        };
+      }
       const stillWeather = matchMedia('(prefers-reduced-motion: reduce)');
       const weatherTargets = ['.dial-shell', '.dial-shell', '#needleGroup', '#routeButton',
         '#driveClock', '#statusPill', '#modeBadge', '#menuBtn', '.trip-controls', '#bearingReadout'];
@@ -3946,8 +4021,8 @@
       function paintLightning(now) {
         if (now >= nextStrike) {
           const touchTarget = weatherTouch && Math.random() < .55 ? weatherTouch : null;
-          const target = touchTarget || sampleInstrument(Math.floor(Math.random() * weatherTargets.length));
-          const { x, y } = target;
+          const x = glassWidth * (.12 + Math.random() * .76);
+          const y = glassHeight - 1;
           const startX = Math.max(0, Math.min(glassWidth, x + (Math.random() - .5) * glassWidth * .55));
           const depth = Math.random() < .5 ? 5 : 6;
           const path = lightningChannel([startX, 0], [x, y], 34 + Math.random() * 85, depth);
@@ -3963,48 +4038,66 @@
             const twig = fork[4];
             return [fork, lightningChannel(twig, [twig[0] + side * length * .44, twig[1] + length * .28], length * .3, 2)];
           }).flat();
+          if (touchTarget) {
+            const root = path.reduce((nearest, point) =>
+              Math.abs(point[1] - touchTarget.y) < Math.abs(nearest[1] - touchTarget.y) ? point : nearest);
+            branches.unshift(lightningChannel(root, [touchTarget.x, touchTarget.y], 46, 4));
+          }
           strike = { x, y, path, branches, began: now };
           queueThunder();
           if (state.weatherFlash && window.speedometerWeatherFlashAvailable && !stillWeather.matches) {
             window.ReactNativeWebView?.postMessage(JSON.stringify({ type: 'weatherFlash' }));
           }
           if (touchTarget) {
-            scorch = { x, y, began: now };
+            scorch = { x: touchTarget.x, y: touchTarget.y, began: now };
           }
           nextStrike = now + 6500 + Math.random() * 14500;
         }
         if (!strike) return;
         const age = now - strike.began;
-        if (age >= 800) return;
+        if (age >= 800) {
+          stormLight.hidden = true;
+          return;
+        }
         const envelope = Math.min(age / 45, 1) * Math.exp(-age / 210);
         const { x, y, path, branches } = strike;
+        stormRenderer ??= createStormRenderer() || false;
+        stormLight.hidden = !stormRenderer || !stormRenderer(path, envelope);
         glass.globalAlpha = envelope;
-        const spill = glass.createRadialGradient(x, y, 0, x, y, 68);
-        spill.addColorStop(0, '#bfd0ff61');
-        spill.addColorStop(1, '#94a6ff00');
-        glass.fillStyle = spill;
-        glass.fillRect(x - 68, y - 68, 136, 136);
+        if (stormLight.hidden) {
+          for (const [px, py] of [path[0], path[Math.floor(path.length / 2)], [x, y]]) {
+            const spill = glass.createRadialGradient(px, py, 0, px, py, 112);
+            spill.addColorStop(0, '#bfd0ff69');
+            spill.addColorStop(1, '#94a6ff00');
+            glass.fillStyle = spill;
+            glass.fillRect(px - 112, py - 112, 224, 224);
+          }
+        }
         glass.lineJoin = 'round';
         traceLightning(path);
         glass.shadowColor = '#9696ff';
-        glass.shadowBlur = 11;
+        glass.shadowBlur = 19;
         glass.strokeStyle = '#6274fa66';
-        glass.lineWidth = 5.5;
+        glass.lineWidth = 8;
         glass.stroke();
-        glass.shadowBlur = 4;
+        glass.shadowBlur = 7;
         glass.strokeStyle = '#a7baffcf';
-        glass.lineWidth = 2.4;
+        glass.lineWidth = 3.4;
         glass.stroke();
         glass.shadowBlur = 0;
         glass.strokeStyle = '#fcfaff';
-        glass.lineWidth = .95;
+        glass.lineWidth = 1.55;
         glass.stroke();
         branches.forEach((branch, index) => {
           traceLightning(branch);
-          glass.strokeStyle = index % 2 ? '#9eb7ff72' : '#c0caffba';
-          glass.lineWidth = index % 2 ? .45 : .78;
+          const near = index === 0 || index % 3 === 0;
+          glass.shadowColor = '#979bff';
+          glass.shadowBlur = near ? 4 : 1;
+          glass.strokeStyle = near ? '#d4d9ffcb' : '#91a5ff63';
+          glass.lineWidth = near ? 1.1 : .45;
           glass.stroke();
         });
+        glass.shadowBlur = 0;
         glass.globalAlpha = 1;
       }
 
@@ -4117,6 +4210,7 @@
         const scene = ['fog', 'rain', 'snow', 'storm'].includes(weather) ? weather : '';
         const visible = scene && !document.hidden && !document.body.classList.contains('camera-mode');
         weatherGlass.hidden = !visible;
+        if (!visible || scene !== 'storm' || stillWeather.matches) stormLight.hidden = true;
         const wipeButton = el('wipeFogGlass');
         wipeButton.hidden = !visible || scene !== 'fog' || fogStrokes.length === 0;
         if (!visible) {
@@ -4133,6 +4227,8 @@
           const density = Math.min(devicePixelRatio || 1, 1.5);
           weatherGlass.width = Math.round(glassWidth * density);
           weatherGlass.height = Math.round(glassHeight * density);
+          stormLight.width = Math.max(1, Math.round(glassWidth / 2));
+          stormLight.height = Math.max(1, Math.round(glassHeight / 2));
           glass.setTransform(density, 0, 0, density, 0, 0);
           const now = performance.now();
           weatherParticles = scene && scene !== 'fog'
