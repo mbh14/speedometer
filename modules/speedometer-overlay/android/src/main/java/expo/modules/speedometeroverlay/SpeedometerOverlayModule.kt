@@ -22,24 +22,35 @@ class SpeedometerOverlayModule : Module() {
         }
 
         AsyncFunction("openMaps") {
-            val activity = appContext.currentActivity ?: return@AsyncFunction "Open Speedometer to launch Maps."
-            val maps = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0")).setPackage("com.google.android.apps.maps")
-            try {
-                activity.startActivity(maps)
-                ""
-            } catch (_: ActivityNotFoundException) {
-                try {
-                    activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps")))
-                    ""
-                } catch (_: ActivityNotFoundException) {
-                    "Google Maps is unavailable on this device."
-                }
-            }
+            openMaps("geo:0,0", "https://www.google.com/maps")
+        }
+
+        AsyncFunction("navigateTo") { destination: String ->
+            val encoded = Uri.encode(destination)
+            openMaps(
+                "google.navigation:q=$encoded&mode=d",
+                "https://www.google.com/maps/dir/?api=1&travelmode=driving&dir_action=navigate&destination=$encoded"
+            )
         }
 
         AsyncFunction("stop") {
             appContext.reactContext?.let { it.stopService(Intent(it, SpeedometerOverlayService::class.java)) }
         }
+    }
+
+    private fun openMaps(appUrl: String, webUrl: String): String {
+        val activity = appContext.currentActivity ?: return "Open Speedometer to launch Maps."
+        val maps = Intent(Intent.ACTION_VIEW, Uri.parse(appUrl)).setPackage("com.google.android.apps.maps")
+        try {
+            activity.startActivity(maps)
+        } catch (_: ActivityNotFoundException) {
+            try {
+                activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(webUrl)))
+            } catch (_: ActivityNotFoundException) {
+                return "Google Maps is unavailable on this device."
+            }
+        }
+        return ""
     }
 
     private fun startOverlay(

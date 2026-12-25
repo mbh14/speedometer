@@ -1,5 +1,5 @@
 import React, {useRef, useEffect} from 'react';
-import {SafeAreaView} from 'react-native';
+import {Linking, SafeAreaView} from 'react-native';
 import {WebView} from 'react-native-webview';
 import * as Location from 'expo-location';
 import {activateKeepAwakeAsync,deactivateKeepAwake} from 'expo-keep-awake';
@@ -67,6 +67,20 @@ export default function App(){
  if (m.type === 'openOverlayMaps' && overlay?.openMaps) {
    overlayStatus(await overlay.openMaps());
  }
+ if (m.type === 'navigateToDestination' && typeof m.destination === 'string' &&
+     m.destination.trim() && m.destination.length <= 200) {
+   try {
+     if (overlay?.navigateTo) {
+       const error = await overlay.navigateTo(m.destination.trim());
+       if (error) web.current?.injectJavaScript('window.showMapsLaunchError?.();true;');
+     } else {
+       const destination = encodeURIComponent(m.destination.trim());
+       await Linking.openURL('https://www.google.com/maps/dir/?api=1&travelmode=driving&dir_action=navigate&destination=' + destination);
+     }
+   } catch {
+     web.current?.injectJavaScript('window.showMapsLaunchError?.();true;');
+   }
+ }
  if (m.type === 'stopOverlay' && overlay) {
    await overlay.stop();
    overlayStatus('Overlay stopped.');
@@ -74,6 +88,6 @@ export default function App(){
  if(m.type==='clear'){cancelled.current.add(m.id);watches.current.get(m.id)?.remove();watches.current.delete(m.id);}
  if(m.type==='awake'){if(m.value)await activateKeepAwakeAsync('dashboard');else deactivateKeepAwake('dashboard');}
  if(m.type==='watch'){const p=await Location.requestForegroundPermissionsAsync();if(cancelled.current.has(m.id))return;if(!p.granted){deliver(m.id,null,{code:1,message:'Permission denied'});return;}const w=await Location.watchPositionAsync({accuracy:Location.Accuracy.BestForNavigation,timeInterval:1000,distanceInterval:0},pos=>deliver(m.id,pos));if(cancelled.current.has(m.id))w.remove();else watches.current.set(m.id,w);}
- }catch(e){if(m?.type==='watch')deliver(m.id,null,{code:2,message:e.message}); else if(m?.type==='startOverlay'||m?.type==='stopOverlay'||m?.type==='openOverlayMaps')overlayStatus('Could not change the overlay. Try again from Speedometer.');}}
+ }catch(e){if(m?.type==='watch')deliver(m.id,null,{code:2,message:e.message,fatal:true}); else if(m?.type==='startOverlay'||m?.type==='stopOverlay'||m?.type==='openOverlayMaps')overlayStatus('Could not change the overlay. Try again from Speedometer.');}}
  return <SafeAreaView style={{flex:1,backgroundColor:'#04060b'}}><WebView ref={web} source={{html:html.replace('<head>','<head><script>window.speedometerOverlayAvailable='+Boolean(overlay)+';window.speedometerOverlayConfigurable='+Boolean(overlay?.startConfigured)+';'+bridge+'</script>'),baseUrl:'https://speedometer.local'}} originWhitelist={['https://speedometer.local']} onMessage={onMessage} onLoadStart={clearStepWatch} allowsInlineMediaPlayback mediaCapturePermissionGrantType="prompt" javaScriptEnabled domStorageEnabled style={{flex:1,backgroundColor:'#04060b'}} /></SafeAreaView>;
 }

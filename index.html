@@ -821,8 +821,51 @@
     .settings-section > summary::marker { color: var(--led); }
     .settings-section[open] > summary { border-bottom: 1px solid #334155; }
     .settings-section-body { padding-top: 10px; }
-    #tripPanel, #tutorialPanel { margin:auto; width:min(360px, calc(100vw - 28px)); max-height:85dvh; padding:14px; border:1px solid #475569; border-radius:14px; background:#101827; color:#f1f5f9; }
-    #tripPanel::backdrop, #tutorialPanel::backdrop { background:#020617bb; }
+    #tripPanel, #tutorialPanel, #routePanel { margin:auto; width:min(360px, calc(100vw - 28px)); max-height:85dvh; padding:14px; border:1px solid #475569; border-radius:14px; background:#101827; color:#f1f5f9; }
+    #tripPanel::backdrop, #tutorialPanel::backdrop, #routePanel::backdrop { background:#020617bb; }
+    .drive-tools {
+      position: fixed;
+      z-index: 29;
+      inset: max(var(--edge-gap), env(safe-area-inset-top)) max(112px, calc(env(safe-area-inset-right) + 106px)) auto max(138px, calc(env(safe-area-inset-left) + 132px));
+      display: grid;
+      justify-items: center;
+      color: #edf7ff;
+      pointer-events: none;
+      font: 750 12px/1.1 system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    #driveClock { text-shadow: 0 1px 4px #000; }
+    #routeButton {
+      pointer-events: auto;
+      min-height: 34px;
+      padding: 3px 6px;
+      border: 1px solid #7290ac75;
+      border-radius: 9px;
+      background: #132235;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    #routePanel form { display: grid; gap: 9px; }
+    #routeDestination { width: 100%; }
+    #routePanel .route-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .route-attribution { font: 400 12px/1.1 Roboto, sans-serif; color: #fff; white-space: nowrap; }
+    #routeBadgeAttribution { margin-top: 2px; }
+    #routeBadgeAttribution:not([hidden]) { display: block; }
+    @media (max-width: 400px) {
+      .status-pill { display: grid; gap: 2px; }
+      #gpsDashboardAction { padding: 0; border: 0; font-size: 10px; }
+      .drive-tools { left: max(95px, calc(env(safe-area-inset-left) + 89px)); }
+    }
+    #needleGroup { transition: opacity .65s ease-out; }
+    #needleGlow feDropShadow { transition: flood-opacity .65s ease-out; }
+    body.gps-unavailable #needleGroup { opacity: .25; }
+    body.gps-unavailable #needleGlow feDropShadow { flood-opacity: 0; }
+    .dial-digital-speed .speed-unavailable { font-size: .9em; font-weight: 800; line-height: 1; }
+    @media (prefers-reduced-motion: reduce) {
+      #needleGroup, #needleGlow feDropShadow { transition: none; }
+    }
     #tripPanel {
       width: min(410px, calc(100% - 24px));
       max-height: 85dvh;
@@ -1348,6 +1391,14 @@
     <span id="gpsSignalDescription" class="settings-sr-only">GPS accuracy unavailable</span>
   </button>
 
+  <div class="drive-tools">
+    <time id="driveClock" aria-label="Local time"></time>
+    <button id="routeButton" type="button" aria-haspopup="dialog" aria-controls="routePanel">
+      <span id="routeButtonLabel">Maps</span>
+      <span class="route-attribution" id="routeBadgeAttribution" hidden translate="no">Google Maps</span>
+    </button>
+  </div>
+
   <button id="cameraOffBtn" class="menu-btn" type="button" aria-label="Turn off Live View" title="Turn off Live View" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M9 6h5a2 2 0 0 1 2 2v2l5-3v10l-3-1.8M16 16v1a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h1M3 3l18 18"/>
@@ -1528,6 +1579,24 @@
   </div>
 
   </div>
+
+  <dialog id="routePanel" aria-labelledby="routeTitle">
+    <div class="drawer-header">
+      <strong id="routeTitle">Google Maps navigation</strong>
+      <button id="closeRouteBtn" class="close-btn" type="button" aria-label="Close navigation">&times;</button>
+    </div>
+    <form id="routeForm">
+      <label for="routeDestination">Destination</label>
+      <input id="routeDestination" type="text" maxlength="200" required placeholder="Address or place" />
+      <p id="routeStatus" class="gps-meta" role="status"></p>
+      <span class="route-attribution" id="routeAttribution" hidden translate="no">Google Maps</span>
+      <div class="route-actions">
+        <button class="action-btn primary" id="startRouteBtn" type="submit">Show ETA</button>
+        <button class="action-btn" id="navigateBtn" type="button">Open Google Maps</button>
+        <button class="action-btn" id="endRouteBtn" type="button" hidden>End ETA</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="tripPanel" aria-labelledby="tripPanelTitle">
     <div class="drawer-header">
@@ -1728,6 +1797,7 @@
       </details>
       <span id="wakeStatus" role="status" class="settings-sr-only">Off</span>
       <button class="action-btn" id="decimalToggleBtn" type="button" aria-pressed="true">Speed decimals: ON</button>
+      <button class="action-btn" id="clockFormatBtn" type="button">Clock: System</button>
       <button class="action-btn" id="wakeToggleBtn" type="button">Screen awake: OFF</button>
       </div>
     </details>
@@ -1896,6 +1966,7 @@
       const END_DEG = 405;
       const SWEEP_DEG = END_DEG - START_DEG;
       const GPS_SPEED_HOLD_MS = 2500;
+      const GPS_FIX_TIMEOUT_MS = 3500;
       const MAX_SPEED_CORRECTION = 20;
       const SPEED_CORRECTIONS = {
         offset: {setting: "speedOffset", label: "Speed offset (km/h)", unit: " km/h"},
@@ -1972,7 +2043,8 @@
         cameraTransparency: 66,
         cameraBackgroundTransparency: 0,
         distanceUnit: "km",
-        showDecimal: true
+        showDecimal: true,
+        clockFormat: 'system'
       };
 
       const readoutControls = {
@@ -1987,6 +2059,7 @@
           ).slice(0, 500);
           state.guidedTutorialSeen = saved.guidedTutorialSeen === true;
           if (typeof saved.showDecimal === 'boolean') state.showDecimal = saved.showDecimal;
+          if (['system', '12', '24'].includes(saved.clockFormat)) state.clockFormat = saved.clockFormat;
           if (Number.isInteger(saved.accelerationMin) && saved.accelerationMin >= -20 && saved.accelerationMin <= -1) state.accelerationMin = saved.accelerationMin;
           if (Number.isInteger(saved.accelerationMax) && saved.accelerationMax >= 1 && saved.accelerationMax <= 20) state.accelerationMax = saved.accelerationMax;
           if (Number.isFinite(saved.distanceFactor) && saved.distanceFactor >= 0.5 && saved.distanceFactor <= 2) state.distanceFactor = saved.distanceFactor;
@@ -2453,6 +2526,8 @@
       function setStatus(text, tone) {
         if (statusText.textContent !== text) statusText.textContent = text;
         statusPill.dataset.fixState = tone;
+        document.body.classList.toggle('gps-unavailable',
+          ['ACQUIRING', 'GPS WEAK', 'GPS LOST', 'GPS ERR', 'NO GPS'].includes(text));
         if (text !== 'GPS LIVE' && text !== 'GPS WEAK' && text !== 'GPS HELD') showGpsQuality(null);
       }
 
@@ -2724,12 +2799,14 @@
         const speed = Math.min(999.9, Math.max(0, displaySpeedKmh()));
         const text = state.showDecimal ? speed.toFixed(1) : Math.min(999, Math.round(speed)).toString();
         const whole = text.split('.')[0].padStart(3, '0');
-        const key = text + ':' + state.showDecimal;
+        const unavailable = document.body.classList.contains('gps-unavailable');
+        const key = unavailable ? '-' : text + ':' + state.showDecimal;
         if (digitalSpeed.dataset.value !== key) {
-          digitalSpeed.innerHTML = Array.from(whole, n => speedDigit(Number(n))).join('') +
+          digitalSpeed.innerHTML = unavailable ? '<span class="speed-unavailable">-</span>' :
+            Array.from(whole, n => speedDigit(Number(n))).join('') +
             (state.showDecimal ? '<i class="speed-point" aria-hidden="true"></i>' + speedDigit(Number(text.split('.')[1]), true) : '') +
             '<span class="speed-unit">km/h</span>';
-          digitalSpeed.setAttribute('aria-label', text + ' kilometers per hour');
+          digitalSpeed.setAttribute('aria-label', unavailable ? 'Speed unavailable' : text + ' kilometers per hour');
           digitalSpeed.dataset.value = key;
         }
         const toggle = el('decimalToggleBtn');
@@ -2810,10 +2887,13 @@
         setNeedleTarget(accelerationNeedle, accelerationAngle(acceleration, state.accelerationMin, state.accelerationMax), ACCELERATION_NEEDLE_TIME);
         el('accelDial').setAttribute('aria-label', 'Acceleration: ' + acceleration.toFixed(1) + ' meters per second squared');
         const displayedSpeed = displaySpeedKmh();
-        updateAdaptiveScale(displayedSpeed);
+        const unavailable = document.body.classList.contains('gps-unavailable');
+        if (!unavailable) updateAdaptiveScale(displayedSpeed);
         const clamped = Math.max(0, Math.min(currentScaleMax, displayedSpeed));
         const angle = -135 + (clamped / currentScaleMax) * SWEEP_DEG;
-        if (!sweepActive) {
+        if (unavailable) {
+          stopNeedleMotion(speedNeedle);
+        } else if (!sweepActive) {
           if (watchId !== null && walkingMotion?.status === 'active' && displayedSpeed === 0) {
             stopNeedleMotion(speedNeedle);
             speedNeedle.target = angle;
@@ -2828,7 +2908,7 @@
         const calibrationMode = state.speedCalibrationMode;
         const savedCorrection = state[SPEED_CORRECTIONS[calibrationMode].setting];
         el('speedCalibrationPreview').textContent = active
-          ? 'GPS ' + currentSpeedKmh.toFixed(1) + ' → Display ' + displayedSpeed.toFixed(1) + ' km/h'
+          ? unavailable ? 'GPS speed unavailable' : 'GPS ' + currentSpeedKmh.toFixed(1) + ' → Display ' + displayedSpeed.toFixed(1) + ' km/h'
           : "Saved " + calibrationMode + " " + formatSpeedCorrection(calibrationMode, savedCorrection);
         renderSpeed();
         syncCalculatorGpsSpeed();
@@ -2911,7 +2991,146 @@
           el('compassRing').style.transform = 'rotate(' + compassRotation + 'deg)';
         }
       }
+      const routeEndpoint = document.querySelector('meta[name="speedometer-routes-endpoint"]')?.content;
+      const routePanel = el('routePanel');
+      const routeInput = el('routeDestination');
+      const routeButton = el('routeButton');
+      const routeRefreshMs = 60000;
+      const clockOptions = { hour: 'numeric', minute: '2-digit' };
+      const clockFormats = {
+        system: new Intl.DateTimeFormat(undefined, clockOptions),
+        12: new Intl.DateTimeFormat(undefined, { ...clockOptions, hour12: true }),
+        24: new Intl.DateTimeFormat(undefined, { ...clockOptions, hourCycle: 'h23' })
+      };
+      const clockLabels = { system: 'System', 12: '12-hour', 24: '24-hour' };
+      let lastRouteFix = null;
+      let activeRoute = null;
+
+      function routeFixIsFresh(now) {
+        return lastRouteFix && now - lastRouteFix.timestamp < GPS_FIX_TIMEOUT_MS;
+      }
+
+      function renderRoute(now = Date.now()) {
+        const route = activeRoute;
+        const estimate = route?.estimate;
+        const freshEstimate = estimate && routeFixIsFresh(now) && !route.error && now - estimate.updatedAt < 2 * routeRefreshMs;
+        let message = routeEndpoint ? 'Enter a destination to estimate your arrival.' :
+          'Open Google Maps to see your ETA. Dashboard ETA has not been configured.';
+        let buttonLabel = 'Maps';
+        if (route) {
+          if (freshEstimate) {
+            const arrival = clockFormats[state.clockFormat].format(estimate.arrivalAt);
+            const minutes = Math.max(1, Math.ceil(estimate.durationSeconds / 60));
+            const distance = (estimate.distanceMeters / 1000).toFixed(1);
+            buttonLabel = 'ETA ' + arrival;
+            message = route.destination + ' · Arrive ' + arrival + ' · ' + minutes + ' min · ' + distance + ' km';
+          } else if (!routeFixIsFresh(now)) {
+            message = 'Waiting for a fresh GPS fix to calculate ETA.';
+          } else {
+            message = route.error || 'Calculating ETA…';
+          }
+        }
+        if (el('routeStatus').textContent !== message) el('routeStatus').textContent = message;
+        if (el('routeButtonLabel').textContent !== buttonLabel) el('routeButtonLabel').textContent = buttonLabel;
+        el('routeAttribution').hidden = !freshEstimate;
+        el('routeBadgeAttribution').hidden = !freshEstimate;
+        el('endRouteBtn').hidden = !route;
+      }
+
+      async function refreshRoute(now = Date.now()) {
+        const route = activeRoute;
+        if (!route || route.controller || document.hidden || !routeFixIsFresh(now) ||
+            now - route.requestedAt < routeRefreshMs) return;
+        const { latitude, longitude } = lastRouteFix;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 10000);
+        route.controller = controller;
+        route.requestedAt = now;
+        renderRoute(now);
+        try {
+          const response = await fetch(routeEndpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ latitude, longitude, destination: route.destination }),
+            signal: controller.signal
+          });
+          if (!response.ok) throw new Error('Route request failed');
+          const { durationSeconds, distanceMeters } = await response.json();
+          if (!Number.isFinite(durationSeconds) || durationSeconds < 0 ||
+              !Number.isFinite(distanceMeters) || distanceMeters < 0) throw new Error('Invalid route estimate');
+          route.estimate = { durationSeconds, distanceMeters, updatedAt: Date.now(), arrivalAt: now + durationSeconds * 1000 };
+          route.error = '';
+        } catch {
+          route.error = 'ETA unavailable. Try again or open Google Maps.';
+        } finally {
+          clearTimeout(timeout);
+          route.controller = null;
+          if (activeRoute === route) renderRoute();
+        }
+      }
+
+      function clearRoute() {
+        activeRoute?.controller?.abort();
+        activeRoute = null;
+        renderRoute();
+      }
+
+      function updateDriveTools() {
+        const now = Date.now();
+        const clock = el('driveClock');
+        const time = clockFormats[state.clockFormat].format(now);
+        const formatLabel = 'Clock: ' + clockLabels[state.clockFormat];
+        if (el('clockFormatBtn').textContent !== formatLabel) el('clockFormatBtn').textContent = formatLabel;
+        if (clock.textContent !== time) {
+          clock.textContent = time;
+          clock.dateTime = new Date(now).toISOString();
+          clock.setAttribute('aria-label', 'Local time ' + time);
+        }
+        renderRoute(now);
+        refreshRoute(now);
+      }
+
+      routeButton.addEventListener('click', () => routePanel.showModal());
+      el('clockFormatBtn').addEventListener('click', () => {
+        state.clockFormat = { system: '12', 12: '24', 24: 'system' }[state.clockFormat];
+        saveState();
+        updateDriveTools();
+      });
+      el('closeRouteBtn').addEventListener('click', () => routePanel.close());
+      el('startRouteBtn').hidden = !routeEndpoint;
+      el('endRouteBtn').addEventListener('click', clearRoute);
+      el('routeForm').addEventListener('submit', event => {
+        event.preventDefault();
+        if (!routeEndpoint) return;
+        const destination = routeInput.value.trim();
+        if (!destination) return;
+        clearRoute();
+        activeRoute = { destination, requestedAt: -Infinity };
+        if (watchId === null) startGPS();
+        renderRoute();
+        refreshRoute();
+      });
+      window.showMapsLaunchError = () => showToast('Could not open Google Maps.');
+      el('navigateBtn').addEventListener('click', () => {
+        const destination = routeInput.value.trim();
+        if (!destination) {
+          routeInput.focus();
+          return;
+        }
+        if (window.ReactNativeWebView) {
+          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'navigateToDestination', destination }));
+        } else {
+          const query = new URLSearchParams({ api: '1', destination, travelmode: 'driving', dir_action: 'navigate' });
+          window.open('https://www.google.com/maps/dir/?' + query, '_blank', 'noopener,noreferrer');
+        }
+        routePanel.close();
+      });
+      updateDriveTools();
+      setInterval(updateDriveTools, 1000);
+      document.addEventListener('visibilitychange', updateDriveTools);
+
       function stopGPS() {
+        lastRouteFix = null;
         if (walkingMotion) syncWalkingMotion(false);
         currentElevation = null;
         showBearing(null);
@@ -2945,7 +3164,6 @@
         gpsSpeedTimer = setTimeout(() => {
           previousGpsSpeed = null;
           acceleration = 0;
-          currentSpeedKmh = 0;
           if (el("statusText").textContent === "GPS HELD") setStatus("GPS WEAK", "demo");
           render();
         }, GPS_SPEED_HOLD_MS);
@@ -2960,6 +3178,7 @@
       function scheduleGpsLoss() {
         clearTimeout(gpsFixTimer);
         gpsFixTimer = setTimeout(() => {
+          lastRouteFix = null;
           setStatus('GPS LOST', 'error');
           currentElevation = null;
           renderTripPanel();
@@ -2968,20 +3187,21 @@
           lastFix = null;
           resetWalkingEvidence();
           lastTripSample = null;
-          if (walkingMotion) {
-            acceptGpsSpeed(0, Date.now());
-            render();
-          }
-          syncCalculatorGpsSpeed();
-        }, 3500);
+          previousGpsSpeed = null;
+          acceleration = 0;
+          render();
+          renderRoute();
+        }, GPS_FIX_TIMEOUT_MS);
       }
 
       function startGPS() {
         stopDemo();
+        cancelStartupSweep();
         if (!("geolocation" in navigator)) {
           setStatus("NO GPS", "error");
           gpsStatusMsg.textContent = "Geolocation is not supported in this browser.";
           showToast("GPS not supported here");
+          render();
           return;
         }
 
@@ -3000,19 +3220,21 @@
             const previousTripSample = lastTripSample;
             lastTripSample = pos.timestamp;
             const validAccuracy = Number.isFinite(accuracy) && accuracy >= 0;
+            const fresh = Number.isFinite(pos.timestamp) && Date.now() - pos.timestamp < GPS_FIX_TIMEOUT_MS;
             const acc = validAccuracy ? Math.max(1, Math.round(accuracy)) : null;
             showGpsQuality(validAccuracy ? accuracy : null);
 
-            if (!validAccuracy || accuracy > cfg.maxAccuracyM) {
+            if (!fresh || !validAccuracy || accuracy > cfg.maxAccuracyM) {
               currentElevation = null;
               showBearing(null);
-              gpsStatusMsg.textContent = validAccuracy ? 'Weak signal (±' + acc + ' m). Waiting for better fix.'
-                : 'GPS accuracy unavailable. Waiting for a fix.';
-              setStatus(currentSpeedKmh > 0 ? "GPS HELD" : "GPS WEAK", "demo");
+              gpsStatusMsg.textContent = !fresh ? 'Waiting for a fresh GPS fix.' :
+                validAccuracy ? 'Weak signal (±' + acc + ' m). Waiting for better fix.' : 'GPS accuracy unavailable. Waiting for a fix.';
+              lastRouteFix = null;
+              const held = previousGpsSpeed && Date.now() - previousGpsSpeed.timestamp < GPS_SPEED_HOLD_MS;
+              setStatus(held ? "GPS HELD" : "GPS WEAK", "demo");
               lastTripSample = null;
               lastFix = null;
               resetWalkingEvidence();
-              if (state.mode === "walking") acceptGpsSpeed(0, pos.timestamp);
               render();
               return;
             }
@@ -3026,6 +3248,8 @@
             currentElevation = Number.isFinite(altitude) &&
               (!Number.isFinite(altitudeAccuracy) || (altitudeAccuracy >= 0 && altitudeAccuracy <= 30)) ? altitude : null;
             scheduleGpsLoss();
+            lastRouteFix = { latitude, longitude, timestamp: pos.timestamp };
+            refreshRoute();
 
             const elapsed = previousTripSample === null ? 0 : (pos.timestamp - previousTripSample) / 1000;
             const trackedSeconds = elapsed > 0 && elapsed <= 3.5 ? elapsed : 0;
@@ -3038,6 +3262,7 @@
               const walking = sampleWalkingPosition(fix, reportedSpeed);
               if (!walking) {
                 lastTripSample = previousTripSample;
+                render();
                 return;
               }
               const gpsCourse = walking.speed > 0 && Number.isFinite(heading) && heading >= 0 && heading <= 360
@@ -3087,6 +3312,7 @@
               } else {
                 lastFix = { lat: latitude, lon: longitude, ts: pos.timestamp };
               }
+              if (intervalSpeed === 0) acceptGpsSpeed(0, pos.timestamp);
             }
 
             showBearing(course);
@@ -3098,7 +3324,13 @@
             render();
           },
           (err) => {
-            stopGPS();
+            if (err.code === 1 || err.fatal) stopGPS();
+            lastRouteFix = null;
+            previousGpsSpeed = null;
+            lastFix = null;
+            lastTripSample = null;
+            resetWalkingEvidence();
+            acceleration = 0;
             setStatus("GPS ERR", "error");
             const msg =
               err.code === 1
@@ -3107,10 +3339,12 @@
                   ? "Location unavailable. Move outdoors and try again."
                   : "GPS request timed out.";
             gpsStatusMsg.textContent = msg;
-            showToast(msg);
+            if (watchId === null) showToast(msg);
+            render();
           },
           { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
         );
+        render();
         syncCalculatorGpsSpeed();
       }
 

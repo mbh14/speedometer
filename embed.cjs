@@ -1,2 +1,3 @@
 const fs = require('fs');
-fs.writeFileSync('dashboard.js', 'export default ' + JSON.stringify(fs.readFileSync('dashboard.html','utf8')) + ';\n');
+const dashboardSource = require('./dashboard-source.cjs');
+fs.writeFileSync('dashboard.js', 'export default ' + JSON.stringify(dashboardSource()) + ';\n');

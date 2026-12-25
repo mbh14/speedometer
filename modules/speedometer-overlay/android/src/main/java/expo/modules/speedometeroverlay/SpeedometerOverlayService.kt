@@ -73,6 +73,16 @@ class SpeedometerOverlayService : Service(), LocationListener {
     private var lastSpeed = 0.0
     private var lastBearing: Float? = null
     private var status = "ACQUIRING"
+    private var glowChangedAt = 0L
+    private var glowAtChange = 0f
+    private var glowTarget = 0f
+    private val hasSpeedReading: Boolean
+        get() = status == "GPS LIVE" || status == "GPS HELD"
+
+    private fun needleGlow(now: Long): Float {
+        val progress = ((now - glowChangedAt) / 650f).coerceIn(0f, 1f)
+        return glowAtChange + (glowTarget - glowAtChange) * progress
+    }
     private var offset = 0.0
     private var percent = 0.0
     private val watch = object : Runnable {
@@ -82,7 +92,6 @@ class SpeedometerOverlayService : Service(), LocationListener {
                 return
             }
             if (lastFix != 0L && SystemClock.elapsedRealtime() - lastFix >= 3500) {
-                lastSpeed = 0.0
                 lastBearing = null
                 status = "GPS LOST"
             }
@@ -352,10 +361,15 @@ class SpeedometerOverlayService : Service(), LocationListener {
             drawText(canvas, overlayDisplay.topSpeed.toString(), 87f, 86f, 9f)
             val fraction = (lastSpeed / overlayDisplay.topSpeed).coerceIn(0.0, 1.0)
             val angle = Math.toRadians(135 + fraction * 270)
+            val now = SystemClock.elapsedRealtime()
+            val glow = needleGlow(now)
+            if (glow != glowTarget) postInvalidateOnAnimation()
             brush.style = Paint.Style.FILL
-            brush.color = Color.rgb(255, 117, 106)
+            brush.color = Color.argb((65 + 190 * glow).roundToInt(), 255, 117, 106)
             brush.strokeWidth = 2.7f
+            if (glow > 0f) brush.setShadowLayer(4f * glow, 0f, 0f, Color.argb((200 * glow).roundToInt(), 255, 68, 59))
             canvas.drawLine(60f, 61f, 60 + cos(angle).toFloat() * 41, 61 + sin(angle).toFloat() * 41, brush)
+            brush.clearShadowLayer()
             brush.color = Color.rgb(137, 162, 189)
             canvas.drawCircle(60f, 61f, 5f, brush)
             brush.color = Color.rgb(16, 27, 45)
@@ -364,7 +378,7 @@ class SpeedometerOverlayService : Service(), LocationListener {
             canvas.drawCircle(60f, 61f, 2f, brush)
             brush.color = Color.argb(225, 4, 9, 17)
             canvas.drawRoundRect(readout, 4f, 4f, brush)
-            drawText(canvas, String.format(Locale.US, "%.0f", lastSpeed), 60f, 84f, 15f)
+            drawText(canvas, if (hasSpeedReading) String.format(Locale.US, "%.0f", lastSpeed) else "-", 60f, 84f, 15f)
             drawText(canvas, if (status == "GPS LIVE") "km/h" else status, 60f, 92f, 8f)
             if (overlayDisplay.showHeading) drawText(canvas, bearingText(compact = true), 60f, 104f, 9f)
             canvas.restore()
@@ -384,7 +398,12 @@ class SpeedometerOverlayService : Service(), LocationListener {
 
     override fun onLocationChanged(location: Location) {
         if (!location.hasAccuracy() || location.accuracy > 35f) {
-            status = if (lastSpeed > 0) "GPS HELD" else "GPS WEAK"
+            val age = SystemClock.elapsedRealtime() - lastFix
+            status = when {
+                lastFix == 0L -> "GPS WEAK"
+                age >= 3500 -> "GPS LOST"
+                else -> "GPS HELD"
+            }
         } else {
             lastFix = SystemClock.elapsedRealtime()
             val speed = if (location.hasSpeed()) location.speed * 3.6 else 0.0
@@ -397,7 +416,6 @@ class SpeedometerOverlayService : Service(), LocationListener {
 
     override fun onProviderDisabled(provider: String) {
         lastFix = 0L
-        lastSpeed = 0.0
         lastBearing = null
         status = "GPS OFF"
         paint()
@@ -417,7 +435,14 @@ class SpeedometerOverlayService : Service(), LocationListener {
     }
 
     private fun paint() {
-        val speed = String.format(Locale.US, "%.1f km/h", lastSpeed)
+        val target = if (hasSpeedReading) 1f else 0f
+        if (target != glowTarget) {
+            val now = SystemClock.elapsedRealtime()
+            glowAtChange = needleGlow(now)
+            glowChangedAt = now
+            glowTarget = target
+        }
+        val speed = if (hasSpeedReading) String.format(Locale.US, "%.1f km/h", lastSpeed) else "-"
         val secondary = when {
             status != "GPS LIVE" -> status
             overlayDisplay.showHeading -> bearingText()

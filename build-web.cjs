@@ -1,7 +1,8 @@
 const fs = require('fs');
+const dashboardSource = require('./dashboard-source.cjs');
 const clientId = process.env.SPEEDOMETER_GOOGLE_CLIENT_ID || "";
 if (clientId && !/^[a-zA-Z0-9.-]+\.apps\.googleusercontent\.com$/.test(clientId)) throw Error("Invalid Google Web OAuth client ID");
-const html = fs.readFileSync('dashboard.html', 'utf8').replace('<title>Analog Speedometer &amp; Odometer</title>', '<title>Speedometer</title>\n  <meta name="theme-color" content="#070909" />\n  <link rel="icon" type="image/png" href="./assets/speedometer-favicon.png" />\n  <link rel="apple-touch-icon" href="./assets/speedometer-icon.png" />\n  <link rel="manifest" href="./manifest.webmanifest" />');
+const html = dashboardSource().replace('<title>Analog Speedometer &amp; Odometer</title>', '<title>Speedometer</title>\n  <meta name="theme-color" content="#070909" />\n  <link rel="icon" type="image/png" href="./assets/speedometer-favicon.png" />\n  <link rel="apple-touch-icon" href="./assets/speedometer-icon.png" />\n  <link rel="manifest" href="./manifest.webmanifest" />');
 fs.writeFileSync('index.html', html
   .replace('</head>', '<meta name="speedometer-google-client-id" content="' + clientId + '" />\n</head>')
   .replace('</body>', '  <script defer src="./google-sheets-backup.js"></script>\n</body>'));
