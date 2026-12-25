@@ -3919,6 +3919,7 @@
         saveState();
         render();
         calibrateInput.value = "";
+        closeDrawer();
         showToast(`ODO calibrated to ${val.toFixed(1)} ${unit}`);
       });
 
@@ -3934,7 +3935,10 @@
           return;
         }
         state.distanceFactor = factor;
-        saveState(); showDistanceFactor(); showToast('Distance correction saved');
+        saveState();
+        showDistanceFactor();
+        closeDrawer();
+        showToast('Distance correction saved');
       });
       el('resetDistanceFactorBtn').addEventListener('click', () => {
         state.distanceFactor = 1;
@@ -4026,6 +4030,8 @@
         }
         applySpeedCalibration(mode, value);
         calibrationCalculatorResult.textContent = "Saved " + mode + " " + formatSpeedCorrection(mode, state[SPEED_CORRECTIONS[mode].setting]);
+        closeDrawer();
+        showToast(calibrationCalculatorResult.textContent);
       });
       el("speedCalibrationSaveBtn").addEventListener("click", () => {
         const mode = selectedSpeedCalibrationMode();
@@ -4035,6 +4041,7 @@
           return;
         }
         applySpeedCalibration(mode, value);
+        closeDrawer();
         showToast("Speed correction saved");
       });
       el("speedCalibrationResetBtn").addEventListener("click", () => {
