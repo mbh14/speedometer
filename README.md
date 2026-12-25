@@ -49,6 +49,10 @@ The Android development bundle and focused checks of scale timing, meter rollove
 
 **Show ETA** uses the latest accurate GPS position and refreshes the traffic-aware driving estimate once per minute while the dashboard is visible. It sends the current coordinates and entered destination to the configured ETA server, which forwards them to Google Maps. Estimates are held in memory for the active route and are hidden when there is no fresh GPS fix.
 
+### Test in Expo Go on Wi-Fi
+
+Save a [Maps Demo Key](https://developers.google.com/maps/demo-key) or an existing Routes API key as `GOOGLE_ROUTES_API_KEY` in the ignored `.env.local` file. On your own Wi-Fi, set `HOST` to the development PC's private IPv4 address and `SPEEDOMETER_ROUTE_ORIGINS` to `http://<PC-IP>:8787`, then run `node --env-file=.env.local routes-server.cjs`. Start Expo with `EXPO_PUBLIC_SPEEDOMETER_LAN_ETA_ORIGIN` set to that same origin. The LAN preview keeps its dashboard data under a separate WebView origin. Only the local endpoint address goes into the Expo bundle.
+
 To enable dashboard ETA:
 
 1. Enable Google Maps Platform Routes API and billing. Create a server-side key restricted to Routes API and to the server's outbound IP where supported. Configure Google Cloud quotas for your expected traffic.

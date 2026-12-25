@@ -10,6 +10,10 @@ import { Pedometer } from 'expo-sensors';
 import html from './dashboard';
 
 const overlay = requireOptionalNativeModule('SpeedometerOverlay');
+const localEtaOrigin = __DEV__ ? process.env.EXPO_PUBLIC_SPEEDOMETER_LAN_ETA_ORIGIN : '';
+const localEtaEnabled = /^http:\/\/(?:10\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.)[\d.]+:\d+$/.test(localEtaOrigin || '');
+const dashboardOrigin = localEtaEnabled ? localEtaOrigin : 'https://speedometer.local';
+const localEtaConfig = localEtaEnabled ? '<meta name="speedometer-routes-endpoint" content="/eta">' : '';
 const bridge = `(function(){const callbacks={};let next=0;const send=m=>window.ReactNativeWebView.postMessage(JSON.stringify(m));window.nativeLocation=(id,pos,err)=>{const c=callbacks[id];if(c)err?c.error&&c.error(err):c.success(pos);};Object.defineProperty(navigator,'geolocation',{configurable:true,value:{watchPosition(success,error){const id=++next;callbacks[id]={success,error};send({type:'watch',id});return id;},clearWatch(id){delete callbacks[id];send({type:'clear',id});}}});Object.defineProperty(navigator,'wakeLock',{configurable:true,value:{async request(){send({type:'awake',value:true});return {addEventListener(){},async release(){send({type:'awake',value:false});}};}}});})();true;`;
 export default function App(){
  const web=useRef(null), watches=useRef(new Map()), cancelled=useRef(new Set());
@@ -89,5 +93,5 @@ export default function App(){
  if(m.type==='awake'){if(m.value)await activateKeepAwakeAsync('dashboard');else deactivateKeepAwake('dashboard');}
  if(m.type==='watch'){const p=await Location.requestForegroundPermissionsAsync();if(cancelled.current.has(m.id))return;if(!p.granted){deliver(m.id,null,{code:1,message:'Permission denied'});return;}const w=await Location.watchPositionAsync({accuracy:Location.Accuracy.BestForNavigation,timeInterval:1000,distanceInterval:0},pos=>deliver(m.id,pos));if(cancelled.current.has(m.id))w.remove();else watches.current.set(m.id,w);}
  }catch(e){if(m?.type==='watch')deliver(m.id,null,{code:2,message:e.message,fatal:true}); else if(m?.type==='startOverlay'||m?.type==='stopOverlay'||m?.type==='openOverlayMaps')overlayStatus('Could not change the overlay. Try again from Speedometer.');}}
- return <SafeAreaView style={{flex:1,backgroundColor:'#04060b'}}><WebView ref={web} source={{html:html.replace('<head>','<head><script>window.speedometerOverlayAvailable='+Boolean(overlay)+';window.speedometerOverlayConfigurable='+Boolean(overlay?.startConfigured)+';'+bridge+'</script>'),baseUrl:'https://speedometer.local'}} originWhitelist={['https://speedometer.local']} onMessage={onMessage} onLoadStart={clearStepWatch} allowsInlineMediaPlayback mediaCapturePermissionGrantType="prompt" javaScriptEnabled domStorageEnabled style={{flex:1,backgroundColor:'#04060b'}} /></SafeAreaView>;
+ return <SafeAreaView style={{flex:1,backgroundColor:'#04060b'}}><WebView ref={web} source={{html:html.replace('<head>','<head>'+localEtaConfig+'<script>window.speedometerOverlayAvailable='+Boolean(overlay)+';window.speedometerOverlayConfigurable='+Boolean(overlay?.startConfigured)+';'+bridge+'</script>'),baseUrl:dashboardOrigin}} originWhitelist={[dashboardOrigin]} onMessage={onMessage} onLoadStart={clearStepWatch} allowsInlineMediaPlayback mediaCapturePermissionGrantType="prompt" javaScriptEnabled domStorageEnabled style={{flex:1,backgroundColor:'#04060b'}} /></SafeAreaView>;
 }
