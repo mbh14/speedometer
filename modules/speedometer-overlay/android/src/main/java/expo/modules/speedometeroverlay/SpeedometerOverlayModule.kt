@@ -2,15 +2,27 @@ package expo.modules.speedometeroverlay
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
 class SpeedometerOverlayModule : Module() {
+    private val flashHandler = Handler(Looper.getMainLooper())
+    private var lastFlashAt: Long? = null
+
     override fun definition() = ModuleDefinition {
         Name("SpeedometerOverlay")
+
+        AsyncFunction("pulseWeatherFlash") {
+            flashHandler.post { pulseWeatherFlash() }
+        }
 
         AsyncFunction("start") { offset: Double, percent: Double ->
             startOverlay(offset, percent, "digital", "compact", 90, true, 120)
@@ -35,6 +47,24 @@ class SpeedometerOverlayModule : Module() {
 
         AsyncFunction("stop") {
             appContext.reactContext?.let { it.stopService(Intent(it, SpeedometerOverlayService::class.java)) }
+        }
+    }
+
+    private fun pulseWeatherFlash() {
+        val activity = appContext.currentActivity ?: return
+        if (!activity.hasWindowFocus()) return
+        val now = SystemClock.elapsedRealtime()
+        if (lastFlashAt?.let { now - it < 1800 } == true) return
+        lastFlashAt = now
+        val manager = activity.getSystemService(CameraManager::class.java) ?: return
+        runCatching {
+            val rearFlash = manager.cameraIdList.firstOrNull { id ->
+                val camera = manager.getCameraCharacteristics(id)
+                camera.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK &&
+                    camera.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            } ?: return
+            manager.setTorchMode(rearFlash, true)
+            flashHandler.postDelayed({ runCatching { manager.setTorchMode(rearFlash, false) } }, 90)
         }
     }
 

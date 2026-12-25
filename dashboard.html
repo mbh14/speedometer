@@ -1521,8 +1521,26 @@
     body[data-weather="clear"][data-weather-day="day"] .weather-scene::before {
       background: radial-gradient(ellipse at 78% 8%, #fff0ae92, #ffc46b47 9%, transparent 37%);
     }
-    body[data-weather="cloud"] .weather-scene::before {
-      background: radial-gradient(ellipse at 22% 15%, #a5b9cb53, transparent 43%), radial-gradient(ellipse at 82% 5%, #7285996b, transparent 53%);
+    body[data-weather="cloud"] .weather-scene::before,
+    body[data-weather="cloud"] .weather-scene::after {
+      inset: -7% -35% auto;
+      height: 49%;
+      background: radial-gradient(ellipse at 23% 38%, #cee2ef62, transparent 29%),
+        radial-gradient(ellipse at 42% 24%, #a5bbc86f, transparent 36%),
+        radial-gradient(ellipse at 68% 39%, #98aec568, transparent 29%),
+        radial-gradient(ellipse at 84% 17%, #b7c9d76b, transparent 34%);
+      animation: weather-cloud-drift 34s ease-in-out infinite alternate;
+    }
+    body[data-weather="cloud"] .weather-scene::after {
+      top: 1%;
+      opacity: .55;
+      filter: blur(9px);
+      animation-duration: 51s;
+      animation-direction: alternate-reverse;
+    }
+    @keyframes weather-cloud-drift { from { transform: translateX(-15%); } to { transform: translateX(15%); } }
+    @media (prefers-reduced-motion: reduce) {
+      .weather-scene::before, .weather-scene::after { animation: none !important; }
     }
     body[data-weather="fog"] .weather-scene::before {
       background: radial-gradient(ellipse at 6% 50%, #b9ced662, transparent 55%), radial-gradient(ellipse at 96% 73%, #aebcc663, transparent 53%);
@@ -1998,6 +2016,7 @@
       <summary><span class="setting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 17a4 4 0 1 1 .6-7.95 5 5 0 0 1 9.57 1.23A3.5 3.5 0 0 1 18.5 17H8ZM10 19l-1 2m6-2-1 2"/></svg></span><span class="setting-caption"><strong>Weather Effects</strong></span></summary>
       <div class="settings-section-body display-settings">
         <label><input id="weatherEffects" type="checkbox" /> Use local weather</label>
+        <label id="weatherFlashSetting" hidden><input id="weatherFlash" type="checkbox" /> Blink rear camera light during lightning</label>
         <small class="gps-meta">Uses approximate GPS location when tracking is on. <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></small>
         <label for="weatherDemo">Demo effect</label>
         <select id="weatherDemo">
@@ -2263,6 +2282,7 @@
         clockFormat: 'system',
         timeEtaPlacement: 'above',
         weatherEffects: false,
+        weatherFlash: false,
         digitalHeading: false
       };
 
@@ -2281,6 +2301,7 @@
           if (['system', '12', '24'].includes(saved.clockFormat)) state.clockFormat = saved.clockFormat;
           if (['hidden', 'above', 'below'].includes(saved.timeEtaPlacement)) state.timeEtaPlacement = saved.timeEtaPlacement;
           if (typeof saved.weatherEffects === 'boolean') state.weatherEffects = saved.weatherEffects;
+          if (typeof saved.weatherFlash === 'boolean') state.weatherFlash = saved.weatherFlash;
           if (typeof saved.digitalHeading === 'boolean') state.digitalHeading = saved.digitalHeading;
           if (Number.isInteger(saved.accelerationMin) && saved.accelerationMin >= -20 && saved.accelerationMin <= -1) state.accelerationMin = saved.accelerationMin;
           if (Number.isInteger(saved.accelerationMax) && saved.accelerationMax >= 1 && saved.accelerationMax <= 20) state.accelerationMax = saved.accelerationMax;
@@ -3075,6 +3096,8 @@
       function applyLighting() {
         el('bearingReadout').setAttribute('aria-pressed', String(state.digitalHeading));
         el('weatherEffects').checked = state.weatherEffects;
+        el('weatherFlash').checked = state.weatherFlash;
+        el('weatherFlashSetting').hidden = !window.speedometerWeatherFlashAvailable;
         el('instrumentLayout').dataset.panel = state.timeEtaPlacement;
         el('timeEtaPlacement').value = state.timeEtaPlacement;
         const night = state.theme === 'night';
@@ -3299,13 +3322,14 @@
       }
 
       function weatherParticle(now, index, initial = false) {
-        const { x, y } = glassScene !== 'snow' && index % 4 === 3
+        const snow = glassScene === 'snow';
+        const { x, y } = !snow && index % 4 === 3
           ? { x: Math.random() * glassWidth, y: Math.random() * glassHeight }
           : sampleInstrument(index);
         const size = .8 + Math.random() * 2.2;
-        const fall = 75 + Math.random() * 140;
-        const duration = glassScene === 'snow' ? 4200 + Math.random() * 3500 : 350 + Math.random() * 390;
-        const linger = glassScene === 'snow' ? 2800 : 11000 + Math.random() * 16000;
+        const fall = snow ? 75 + Math.random() * 140 : Math.max(160, y + 40 + Math.random() * 80);
+        const duration = snow ? 4200 + Math.random() * 3500 : 1000 * fall / (650 + Math.random() * 650);
+        const linger = snow ? 2800 : 11000 + Math.random() * 16000;
         return { x, y, size, fall, duration, linger, start: now - (initial ? Math.random() * (duration + linger) : 0) };
       }
 
@@ -3399,16 +3423,20 @@
           if (snow) {
             paintSnowflake(x, y, p.size * 1.5, progress * 2 + i, .52);
           } else {
-            const tail = 6 + p.size * 5;
+            const tail = 17 + p.size * 10;
+            const width = .18 + p.size * .24;
             const trail = glass.createLinearGradient(x - tail * .18, y - tail, x, y);
             trail.addColorStop(0, '#b5e6ff00');
-            trail.addColorStop(1, '#c8efff9c');
-            glass.strokeStyle = trail;
-            glass.lineWidth = p.size * .6;
+            trail.addColorStop(.65, '#9ec9e544');
+            trail.addColorStop(.94, '#d4efffb0');
+            trail.addColorStop(1, '#e2f5ff22');
+            glass.fillStyle = trail;
             glass.beginPath();
             glass.moveTo(x - tail * .18, y - tail);
-            glass.lineTo(x, y);
-            glass.stroke();
+            glass.lineTo(x + width, y - 2);
+            glass.lineTo(x - width, y);
+            glass.closePath();
+            glass.fill();
           }
         }
       }
@@ -3430,6 +3458,9 @@
             return [[bx, by], [bx + side * 14, by + 11], [bx + side * 11, by + 19], [bx + side * 26, by + 31]];
           });
           strike = { x, y, path, branches, began: now };
+          if (state.weatherFlash && window.speedometerWeatherFlashAvailable && !stillWeather.matches) {
+            window.ReactNativeWebView?.postMessage(JSON.stringify({ type: 'weatherFlash' }));
+          }
           if (touchTarget) {
             scorch = { x, y, began: now };
             lastTouchStrike = now;
@@ -3755,6 +3786,10 @@
           weatherRequest?.abort();
           clearWeatherEffects();
         }
+      });
+      el('weatherFlash').addEventListener('change', event => {
+        state.weatherFlash = event.target.checked;
+        saveState();
       });
 
       el('startWeatherDemo').addEventListener('click', () => {

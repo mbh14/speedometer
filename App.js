@@ -30,6 +30,10 @@ export default function App(){
  const deliver=(id,pos,err=null)=>web.current?.injectJavaScript(`window.nativeLocation(${JSON.stringify(id)},${JSON.stringify(pos)},${JSON.stringify(err)});true;`);
  useEffect(()=>()=>{watches.current.forEach(w=>w.remove());stepWatch.current?.subscription?.remove();stepWatch.current=null;deactivateKeepAwake('dashboard');},[]);
  async function onMessage(event){let m;try{m=JSON.parse(event.nativeEvent.data);
+ if (m.type === 'weatherFlash') {
+   await overlay?.pulseWeatherFlash?.();
+   return;
+ }
  if (m.type === 'walkingSteps' && Number.isSafeInteger(m.id)) {
    clearStepWatch();
    if (!m.enabled) return;
@@ -97,5 +101,5 @@ export default function App(){
  if(m.type==='awake'){if(m.value)await activateKeepAwakeAsync('dashboard');else deactivateKeepAwake('dashboard');}
  if(m.type==='watch'){const p=await Location.requestForegroundPermissionsAsync();if(cancelled.current.has(m.id))return;if(!p.granted){deliver(m.id,null,{code:1,message:'Permission denied'});return;}const w=await Location.watchPositionAsync({accuracy:Location.Accuracy.BestForNavigation,timeInterval:1000,distanceInterval:0},pos=>deliver(m.id,pos));if(cancelled.current.has(m.id))w.remove();else watches.current.set(m.id,w);}
  }catch(e){if(m?.type==='watch')deliver(m.id,null,{code:2,message:e.message,fatal:true}); else if(m?.type==='startOverlay'||m?.type==='stopOverlay'||m?.type==='openOverlayMaps')overlayStatus('Could not change the overlay. Try again from Speedometer.');}}
- return <SafeAreaView style={{flex:1,backgroundColor:'#04060b'}}><WebView ref={web} source={{html:html.replace('<head>',()=>'<head>'+localEtaConfig+localStopsConfig+'<script>window.speedometerOverlayAvailable='+Boolean(overlay)+';window.speedometerOverlayConfigurable='+Boolean(overlay?.startConfigured)+';'+bridge+'</script>'),baseUrl:dashboardOrigin}} originWhitelist={[dashboardOrigin]} onMessage={onMessage} onLoadStart={clearStepWatch} allowsInlineMediaPlayback mediaCapturePermissionGrantType="prompt" javaScriptEnabled domStorageEnabled style={{flex:1,backgroundColor:'#04060b'}} /></SafeAreaView>;
+ return <SafeAreaView style={{flex:1,backgroundColor:'#04060b'}}><WebView ref={web} source={{html:html.replace('<head>',()=>'<head>'+localEtaConfig+localStopsConfig+'<script>window.speedometerOverlayAvailable='+Boolean(overlay)+';window.speedometerOverlayConfigurable='+Boolean(overlay?.startConfigured)+';window.speedometerWeatherFlashAvailable='+Boolean(overlay?.pulseWeatherFlash)+';'+bridge+'</script>'),baseUrl:dashboardOrigin}} originWhitelist={[dashboardOrigin]} onMessage={onMessage} onLoadStart={clearStepWatch} allowsInlineMediaPlayback mediaCapturePermissionGrantType="prompt" javaScriptEnabled domStorageEnabled style={{flex:1,backgroundColor:'#04060b'}} /></SafeAreaView>;
 }
