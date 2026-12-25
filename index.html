@@ -1974,8 +1974,6 @@
       <span id="wakeStatus" role="status" class="settings-sr-only">Off</span>
       <button class="action-btn" id="decimalToggleBtn" type="button" aria-pressed="true">Speed decimals: ON</button>
       <button class="action-btn" id="clockFormatBtn" type="button">Clock: System</button>
-      <label><input id="weatherEffects" type="checkbox" /> Weather effects</label>
-      <small class="gps-meta">Uses approximate GPS location when tracking is on. <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></small>
       <label for="timeEtaPlacement">Time and ETA panel</label>
       <select id="timeEtaPlacement">
         <option value="hidden">Hidden</option>
@@ -1986,6 +1984,29 @@
       </div>
     </details>
 
+    <details class="control-card settings-section" name="dashboard-settings" style="--section-accent:#89c4ed">
+      <summary><span class="setting-caption"><strong>Weather Effects</strong></span></summary>
+      <div class="settings-section-body display-settings">
+        <label><input id="weatherEffects" type="checkbox" /> Use local weather</label>
+        <small class="gps-meta">Uses approximate GPS location when tracking is on. <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></small>
+        <label for="weatherDemo">Demo effect</label>
+        <select id="weatherDemo">
+          <option value="clear day mild">Sunny</option>
+          <option value="clear night mild">Clear night</option>
+          <option value="cloud day mild">Cloudy</option>
+          <option value="rain day mild">Rain</option>
+          <option value="storm night mild">Thunderstorm</option>
+          <option value="fog day mild">Fog</option>
+          <option value="haze day mild">Haze</option>
+          <option value="snow day cold">Snow</option>
+          <option value="clear day hot">Heat</option>
+          <option value="clear day cold">Cold</option>
+        </select>
+        <button class="action-btn" id="startWeatherDemo" type="button">Preview effect</button>
+        <button class="action-btn" id="stopWeatherDemo" type="button" hidden>End preview</button>
+        <small class="gps-meta">Demos work without GPS or internet. Swipe the fog to clear it.</small>
+      </div>
+    </details>
     <details class="control-card settings-section" name="dashboard-settings" style="--section-accent:#7ad3af">
       <summary><span class="setting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c-2 0-3-1.2-3-2.7S3 13.5 5 13.5h12a3 3 0 0 0 0-6h-6"/><circle cx="7" cy="7.5" r="2.5"/><circle cx="8" cy="19" r="2.5"/></svg></span><span class="setting-caption"><strong>Trips &amp; mileage</strong><small>Trip reset, distance &amp; units</small></span></summary>
       <div class="settings-section-body">
@@ -3202,6 +3223,7 @@
       let weatherRequest = null;
       let weatherCheckedAt = -Infinity;
       let weatherReceivedAt = -Infinity;
+      let weatherDemoActive = false;
       const weatherGlass = el('weatherGlass');
       const glass = weatherGlass.getContext('2d');
       const stillWeather = matchMedia('(prefers-reduced-motion: reduce)');
@@ -3465,7 +3487,7 @@
 
       async function updateWeather() {
         const now = Date.now();
-        if (!state.weatherEffects) return;
+        if (!state.weatherEffects || weatherDemoActive) return;
         if (now - weatherReceivedAt >= 60 * 60 * 1000) clearWeatherEffects();
         if (document.hidden || weatherRequest || !routeFixIsFresh(now) || now - weatherCheckedAt < 15 * 60 * 1000) return;
         const request = new AbortController();
@@ -3481,7 +3503,8 @@
           const response = await fetch('https://api.open-meteo.com/v1/forecast?' + query, { signal: request.signal });
           if (!response.ok) return;
           const { current } = await response.json();
-          if (!state.weatherEffects || request.signal.aborted || !Number.isFinite(current?.weather_code)) return;
+          if (!state.weatherEffects || weatherDemoActive || request.signal.aborted ||
+              !Number.isFinite(current?.weather_code)) return;
           const { weather_code: code, is_day, temperature_2m, visibility, relative_humidity_2m } = current;
           const scene = code >= 95 ? 'storm' : [71, 73, 75, 77, 85, 86].includes(code) ? 'snow' :
             code >= 51 ? 'rain' : code === 45 || code === 48 ? 'fog' :
@@ -3504,6 +3527,7 @@
       el('weatherEffects').addEventListener('change', event => {
         state.weatherEffects = event.target.checked;
         saveState();
+        if (weatherDemoActive) return;
         if (state.weatherEffects) {
           weatherCheckedAt = -Infinity;
           updateWeather();
@@ -3511,6 +3535,27 @@
           weatherRequest?.abort();
           clearWeatherEffects();
         }
+      });
+
+      el('startWeatherDemo').addEventListener('click', () => {
+        weatherDemoActive = true;
+        weatherRequest?.abort();
+        const [scene, daylight, temperature] = el('weatherDemo').value.split(' ');
+        document.body.dataset.weather = scene;
+        document.body.dataset.weatherDay = daylight;
+        document.body.dataset.weatherTemp = temperature;
+        el('stopWeatherDemo').hidden = false;
+        if (document.body.classList.contains('camera-mode')) stopCamera();
+        closeDrawer();
+        syncWeatherGlass();
+      });
+      el('stopWeatherDemo').addEventListener('click', () => {
+        weatherDemoActive = false;
+        el('stopWeatherDemo').hidden = true;
+        clearWeatherEffects();
+        weatherCheckedAt = -Infinity;
+        closeDrawer();
+        updateWeather();
       });
 
       function routeFixIsFresh(now) {
