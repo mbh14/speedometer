@@ -852,7 +852,8 @@
     #routePanel .route-actions { display: flex; flex-wrap: wrap; gap: 8px; }
     .route-attribution { font: 400 12px/1.1 Roboto, sans-serif; color: #fff; white-space: nowrap; }
     #routeBadgeAttribution { margin-top: 2px; }
-    #routeBadgeAttribution:not([hidden]) { display: block; }
+    #routeBadgeDetails { margin-top: 2px; font-size: 11px; font-weight: 600; }
+    #routeBadgeAttribution:not([hidden]), #routeBadgeDetails:not([hidden]) { display: block; }
     @media (max-width: 400px) {
       .status-pill { display: grid; gap: 2px; }
       #gpsDashboardAction { padding: 0; border: 0; font-size: 10px; }
@@ -1404,6 +1405,7 @@
     <time id="driveClock" aria-label="Local time"></time>
     <button id="routeButton" type="button" aria-haspopup="dialog" aria-controls="routePanel">
       <span id="routeButtonLabel">Maps</span>
+      <span id="routeBadgeDetails" hidden></span>
       <span class="route-attribution" id="routeBadgeAttribution" hidden translate="no">Google Maps</span>
     </button>
   </div>
@@ -3028,23 +3030,31 @@
         let message = routeEndpoint ? 'Enter a destination to estimate your arrival.' :
           'Open Google Maps to see your ETA. Dashboard ETA has not been configured.';
         let buttonLabel = 'Maps';
+        let badgeDetails = '';
         if (route) {
-          if (freshEstimate) {
+          if (estimate) {
             const arrival = clockFormats[state.clockFormat].format(estimate.arrivalAt);
             const minutes = Math.max(1, Math.ceil(estimate.durationSeconds / 60));
             const distance = (estimate.distanceMeters / 1000).toFixed(1);
             buttonLabel = 'ETA ' + arrival;
-            message = route.destination + ' · Arrive ' + arrival + ' · ' + minutes + ' min · ' + distance + ' km';
+            badgeDetails = freshEstimate ? minutes + ' min · ' + distance + ' km' : 'Last estimate';
+            message = route.destination + (freshEstimate ? ' · Arrive ' : ' · Last ETA ') + arrival +
+              ' · ' + minutes + ' min · ' + distance + ' km';
           } else if (!routeFixIsFresh(now)) {
+            buttonLabel = 'ETA pending';
             message = 'Waiting for a fresh GPS fix to calculate ETA.';
           } else {
+            buttonLabel = route.error ? 'ETA unavailable' : 'ETA pending';
             message = route.error || 'Calculating ETA…';
           }
         }
         if (el('routeStatus').textContent !== message) el('routeStatus').textContent = message;
         if (el('routeButtonLabel').textContent !== buttonLabel) el('routeButtonLabel').textContent = buttonLabel;
-        el('routeAttribution').hidden = !freshEstimate;
-        el('routeBadgeAttribution').hidden = !freshEstimate;
+        const details = el('routeBadgeDetails');
+        if (details.textContent !== badgeDetails) details.textContent = badgeDetails;
+        details.hidden = !badgeDetails;
+        el('routeAttribution').hidden = !estimate;
+        el('routeBadgeAttribution').hidden = !estimate;
         el('endRouteBtn').hidden = !route;
       }
 
