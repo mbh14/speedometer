@@ -1224,10 +1224,15 @@
     .compass-values { display:grid; min-width: 49px; flex: 0 0 auto; transform: scaleY(var(--heading-height, 1)); justify-items:center; line-height:1.05; text-shadow:0 1px 3px #000,0 0 6px var(--compass-glow); }
     #compassDirection { font:800 calc(13px * var(--heading-size, 1))/1.05 system-ui; letter-spacing:.1em; }
     #compassDegrees { width:4ch; text-align:center; font:750 calc(21px * var(--heading-size, 1))/1.1 ui-monospace,monospace; font-variant-numeric:tabular-nums; }
-    .bearing-readout[aria-pressed="true"] { min-width: 108px; justify-content: center; padding-inline: 10px; }
-    .bearing-readout[aria-pressed="true"] :is(.compass-dial, #compassDegrees) { display: none; }
-    .bearing-readout[aria-pressed="true"] #compassDirection {
-      font: 800 calc(24px * var(--heading-size, 1))/1.1 ui-monospace, monospace;
+    .compass-digital { display: none; }
+    .bearing-readout[aria-pressed="true"] :is(.compass-ring, .compass-pointer) { display: none; }
+    .bearing-readout[aria-pressed="true"] .compass-digital {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font: 800 16px/1 ui-monospace, monospace;
+      text-shadow: 0 0 6px var(--compass-glow);
     }
     .bearing-readout:focus-visible { outline: 2px solid var(--compass-light); outline-offset: 2px; }
     .bearing-readout[data-fix="false"] .compass-ring { opacity:.35; }
@@ -1748,6 +1753,7 @@
         <span class="compass-dial" aria-hidden="true">
           <span class="compass-ring" id="compassRing"><span class="compass-n">N</span><span class="compass-e">E</span><span class="compass-s">S</span><span class="compass-w">W</span></span>
           <span class="compass-pointer"></span>
+          <span class="compass-digital" id="compassDigital">—</span>
         </span>
         <span class="compass-values" aria-hidden="true"><span id="compassDirection">—</span><span id="compassDegrees">–––°</span></span>
       </button>
@@ -3208,6 +3214,7 @@
         const [direction, degrees] = valid ? formatBearing(heading).split(' ') : ['—', '–––°'];
         readout.dataset.fix = String(valid);
         el('compassDirection').textContent = direction;
+        el('compassDigital').textContent = direction;
         el('compassDegrees').textContent = degrees;
         readout.setAttribute('aria-label', 'Digital heading. ' +
           (valid ? 'GPS bearing ' + direction + ' ' + degrees : 'GPS bearing unavailable'));
