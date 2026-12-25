@@ -208,7 +208,7 @@
       grid-area: 2 / 1;
       place-items: center;
       align-content: center;
-      gap: 6px;
+      gap: 8px;
       align-self: stretch;
       min-width: 0;
       min-height: 0;
@@ -220,7 +220,7 @@
     /* SINGLE STRICTLY SQUARE DIAL CONTAINER — guarantees a mathematically perfect circle */
     .dial-shell {
       position: relative;
-      width: min(88vw, 100cqw, calc(100cqh - 27px), 420px);
+      width: min(88vw, 100cqw, calc(100cqh - 36px), 420px);
       aspect-ratio: 1 / 1;
       border-radius: 50%;
       box-shadow:
@@ -249,23 +249,25 @@
     }
 
     .mode-badge {
-      padding: 3px 10px;
+      position: relative;
+      z-index: 2;
+      padding: 5px 13px;
       border-radius: 999px;
-      font-size: clamp(9px, 2.3vw, 10.5px);
+      font-size: 13px;
       line-height: 1.2;
       font-weight: 800;
-      letter-spacing: 0.18em;
+      letter-spacing: 0.12em;
       text-transform: uppercase;
-      color: var(--accent-blue);
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.38);
+      color: #d4f5ff;
+      background: #132838;
+      border: 1px solid #5b9ab5;
       box-shadow: 0 0 10px rgba(56, 189, 248, 0.18);
     }
 
     .mode-badge.walking {
-      color: var(--accent-green);
-      background: rgba(52, 211, 153, 0.12);
-      border-color: rgba(52, 211, 153, 0.38);
+      color: #cbffe8;
+      background: #123026;
+      border-color: #579d80;
       box-shadow: 0 0 10px rgba(52, 211, 153, 0.18);
     }
 
