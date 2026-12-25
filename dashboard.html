@@ -1184,7 +1184,7 @@
     .help-topics dt { font-size:13px; font-weight:700; margin-top:7px; }
     .bearing-readout {
       --compass-light:#9de7f8; --compass-glow:#49c7e960;
-      flex: none; pointer-events: none;
+      flex: none; pointer-events: auto; cursor: pointer;
       min-height: calc(42px * var(--heading-size, 1) * var(--heading-height, 1));
       display:flex; align-items:center; gap:8px; padding:3px 10px 3px 4px;
       border:1px solid #526779; border-radius:25px;
@@ -1220,6 +1220,12 @@
     .compass-values { display:grid; min-width: 49px; flex: 0 0 auto; transform: scaleY(var(--heading-height, 1)); justify-items:center; line-height:1.05; text-shadow:0 1px 3px #000,0 0 6px var(--compass-glow); }
     #compassDirection { font:800 calc(13px * var(--heading-size, 1))/1.05 system-ui; letter-spacing:.1em; }
     #compassDegrees { width:4ch; text-align:center; font:750 calc(21px * var(--heading-size, 1))/1.1 ui-monospace,monospace; font-variant-numeric:tabular-nums; }
+    .bearing-readout[aria-pressed="true"] { min-width: 108px; justify-content: center; padding-inline: 10px; }
+    .bearing-readout[aria-pressed="true"] :is(.compass-dial, #compassDegrees) { display: none; }
+    .bearing-readout[aria-pressed="true"] #compassDirection {
+      font: 800 calc(24px * var(--heading-size, 1))/1.1 ui-monospace, monospace;
+    }
+    .bearing-readout:focus-visible { outline: 2px solid var(--compass-light); outline-offset: 2px; }
     .bearing-readout[data-fix="false"] .compass-ring { opacity:.35; }
     .bearing-readout[data-fix="false"] .compass-values { color:#aebccd; text-shadow:none; }
     body.night .bearing-readout { --compass-light:var(--led); --compass-glow:var(--led-soft); border-color:#66523d; background:linear-gradient(165deg,#362819c7,#19130fba 55%,#0c0a09b3); }
@@ -1733,13 +1739,13 @@
       </div>
     </div>
     <div class="instrument-footer">
-      <div id="bearingReadout" class="bearing-readout" role="img" data-fix="false" aria-label="GPS bearing unavailable">
-        <div class="compass-dial" aria-hidden="true">
-          <div class="compass-ring" id="compassRing"><span class="compass-n">N</span><span class="compass-e">E</span><span class="compass-s">S</span><span class="compass-w">W</span></div>
-          <div class="compass-pointer"></div>
-        </div>
-        <div class="compass-values" aria-hidden="true"><span id="compassDirection">—</span><span id="compassDegrees">–––°</span></div>
-      </div>
+      <button id="bearingReadout" class="bearing-readout" type="button" data-fix="false" aria-label="Digital heading. GPS bearing unavailable" aria-pressed="false">
+        <span class="compass-dial" aria-hidden="true">
+          <span class="compass-ring" id="compassRing"><span class="compass-n">N</span><span class="compass-e">E</span><span class="compass-s">S</span><span class="compass-w">W</span></span>
+          <span class="compass-pointer"></span>
+        </span>
+        <span class="compass-values" aria-hidden="true"><span id="compassDirection">—</span><span id="compassDegrees">–––°</span></span>
+      </button>
       <div class="trip-controls">
         <button id="openTripsBtn" type="button" aria-haspopup="dialog" aria-controls="tripPanel">Trip A</button>
         <div id="tripAverage">
@@ -1980,7 +1986,7 @@
     </details>
 
     <details class="control-card settings-section" name="dashboard-settings" style="--section-accent:#89c4ed">
-      <summary><span class="setting-caption"><strong>Weather Effects</strong></span></summary>
+      <summary><span class="setting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 17a4 4 0 1 1 .6-7.95 5 5 0 0 1 9.57 1.23A3.5 3.5 0 0 1 18.5 17H8ZM10 19l-1 2m6-2-1 2"/></svg></span><span class="setting-caption"><strong>Weather Effects</strong></span></summary>
       <div class="settings-section-body display-settings">
         <label><input id="weatherEffects" type="checkbox" /> Use local weather</label>
         <small class="gps-meta">Uses approximate GPS location when tracking is on. <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></small>
@@ -2246,7 +2252,8 @@
         showDecimal: true,
         clockFormat: 'system',
         timeEtaPlacement: 'above',
-        weatherEffects: false
+        weatherEffects: false,
+        digitalHeading: false
       };
 
       const readoutControls = {
@@ -2264,6 +2271,7 @@
           if (['system', '12', '24'].includes(saved.clockFormat)) state.clockFormat = saved.clockFormat;
           if (['hidden', 'above', 'below'].includes(saved.timeEtaPlacement)) state.timeEtaPlacement = saved.timeEtaPlacement;
           if (typeof saved.weatherEffects === 'boolean') state.weatherEffects = saved.weatherEffects;
+          if (typeof saved.digitalHeading === 'boolean') state.digitalHeading = saved.digitalHeading;
           if (Number.isInteger(saved.accelerationMin) && saved.accelerationMin >= -20 && saved.accelerationMin <= -1) state.accelerationMin = saved.accelerationMin;
           if (Number.isInteger(saved.accelerationMax) && saved.accelerationMax >= 1 && saved.accelerationMax <= 20) state.accelerationMax = saved.accelerationMax;
           if (Number.isFinite(saved.distanceFactor) && saved.distanceFactor >= 0.5 && saved.distanceFactor <= 2) state.distanceFactor = saved.distanceFactor;
@@ -3055,6 +3063,7 @@
         syncScaleOptions(); syncFloatingPreview(); saveState(); render();
       }
       function applyLighting() {
+        el('bearingReadout').setAttribute('aria-pressed', String(state.digitalHeading));
         el('weatherEffects').checked = state.weatherEffects;
         el('instrumentLayout').dataset.panel = state.timeEtaPlacement;
         el('timeEtaPlacement').value = state.timeEtaPlacement;
@@ -3195,12 +3204,18 @@
         readout.dataset.fix = String(valid);
         el('compassDirection').textContent = direction;
         el('compassDegrees').textContent = degrees;
-        readout.setAttribute('aria-label', valid ? 'GPS bearing ' + direction + ' ' + degrees : 'GPS bearing unavailable');
+        readout.setAttribute('aria-label', 'Digital heading. ' +
+          (valid ? 'GPS bearing ' + direction + ' ' + degrees : 'GPS bearing unavailable'));
         if (valid) {
           compassRotation = nearestCompassRotation(compassRotation, heading);
           el('compassRing').style.transform = 'rotate(' + compassRotation + 'deg)';
         }
       }
+      el('bearingReadout').addEventListener('click', () => {
+        state.digitalHeading = !state.digitalHeading;
+        el('bearingReadout').setAttribute('aria-pressed', String(state.digitalHeading));
+        saveState();
+      });
       const routeEndpoint = document.querySelector('meta[name="speedometer-routes-endpoint"]')?.content;
       const routePanel = el('routePanel');
       const routeInput = el('routeDestination');
