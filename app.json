@@ -7,7 +7,12 @@
     "icon": "./assets/speedometer-icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true
+      "bundleIdentifier": "app.analogspeedometer.mobile",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Allow Speedometer to show a live camera preview behind the speed dial.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -17,7 +22,9 @@
       "package": "app.analogspeedometer.mobile",
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.CAMERA",
+        "android.permission.ACTIVITY_RECOGNITION"
       ]
     },
     "web": {
@@ -30,7 +37,13 @@
           "locationWhenInUsePermission": "Allow Speedometer to measure speed and distance while open."
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "Allow Speedometer to detect steps in Walking mode."
+        }
+      ]
     ],
     "githubUrl": "https://github.com/mbh14/speedometer",
     "extra": {
