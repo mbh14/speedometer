@@ -1548,7 +1548,7 @@
       pointer-events: none;
     }
     body.camera-mode #weatherGlass { display: none; }
-    body[data-weather="fog"] .stage { touch-action: none; }
+    body:is([data-weather="fog"], [data-weather="rain"], [data-weather="storm"]) .stage { touch-action: none; }
     body[data-weather-temp="hot"] .weather-scene { box-shadow: inset 0 -18vh 22vh -17vh #f48a3b9e; }
     body[data-weather-temp="cold"] .weather-scene { box-shadow: inset 0 -18vh 22vh -17vh #7cc8ff9e; }
     body.camera-mode .weather-scene { display: none; }
@@ -3277,6 +3277,11 @@
       const fogReturnMs = 5000;
       let strike = null;
       let nextStrike = 0;
+      let weatherTouch = null;
+      let splashes = [];
+      let scorch = null;
+      let tappedStrike = null;
+      let lastTouchStrike = -Infinity;
 
       function sampleInstrument(index) {
         const bounds = document.querySelector(weatherTargets[index % weatherTargets.length]).getBoundingClientRect();
@@ -3338,6 +3343,16 @@
         const snow = glassScene === 'snow';
         for (let i = 0; i < weatherParticles.length; i++) {
           const p = weatherParticles[i];
+          if (p.runoff) {
+            const progress = (now - p.runoff.began) / 900;
+            if (progress >= 1) weatherParticles[i] = weatherParticle(now, i);
+            else {
+              const y = p.runoff.y + 65 * progress ** 2;
+              paintDroplet(p.runoff.x, y - 5, p.runoff.size * .65, .4 * (1 - progress));
+              paintDroplet(p.runoff.x, y, p.runoff.size, .85 * (1 - progress));
+            }
+            continue;
+          }
           const age = now - p.start;
           const progress = age / p.duration;
           if (progress > 1) {
@@ -3371,7 +3386,9 @@
 
       function paintLightning(now) {
         if (now >= nextStrike) {
-          const { x, y } = sampleInstrument(Math.floor(Math.random() * weatherTargets.length));
+          const touchTarget = weatherTouch || tappedStrike;
+          const target = touchTarget || sampleInstrument(Math.floor(Math.random() * weatherTargets.length));
+          const { x, y } = target;
           const path = [[x + 44, Math.max(0, y - 145)]];
           for (let step = 1; step < 6; step++) {
             const progress = step / 6;
@@ -3384,6 +3401,11 @@
             return [[bx, by], [bx + side * 14, by + 11], [bx + side * 11, by + 19], [bx + side * 26, by + 31]];
           });
           strike = { x, y, path, branches, began: now };
+          if (touchTarget) {
+            scorch = { x, y, began: now };
+            lastTouchStrike = now;
+          }
+          tappedStrike = null;
           nextStrike = now + 8000 + Math.random() * 7000;
         }
         if (!strike) return;
@@ -3410,6 +3432,40 @@
         glass.strokeStyle = '#bacbff86';
         glass.lineWidth = .7;
         glass.stroke();
+        glass.globalAlpha = 1;
+      }
+
+      function paintTouchWeather(now) {
+        splashes = splashes.filter(splash => now - splash.began < 530);
+        for (const splash of splashes) {
+          const progress = (now - splash.began) / 530;
+          const radius = stillWeather.matches ? 14 : 4 + progress * 25;
+          glass.strokeStyle = 'rgba(171,225,255,' + .62 * (1 - progress) + ')';
+          glass.lineWidth = 1;
+          glass.beginPath();
+          glass.ellipse(splash.x, splash.y, radius, radius * .68, -.2, 0, Math.PI * 2);
+          glass.stroke();
+          for (let i = 0; i < 5; i++) {
+            const angle = splash.angle + i * Math.PI * 2 / 5;
+            paintDroplet(splash.x + Math.cos(angle) * radius * 1.3,
+              splash.y + Math.sin(angle) * radius, 1.8, .85 * (1 - progress));
+          }
+        }
+        if (!scorch) return;
+        const age = now - scorch.began;
+        if (age >= 2200) {
+          scorch = null;
+          return;
+        }
+        const { x, y } = scorch;
+        const mark = glass.createRadialGradient(x, y, 1, x, y, 20);
+        mark.addColorStop(0, '#211514de');
+        mark.addColorStop(.42, '#392018bc');
+        mark.addColorStop(.68, '#ac5b2b7a');
+        mark.addColorStop(1, '#381d1700');
+        glass.globalAlpha = Math.min(1, (2200 - age) / 1400);
+        glass.fillStyle = mark;
+        glass.fillRect(x - 20, y - 20, 40, 40);
         glass.globalAlpha = 1;
       }
 
@@ -3453,7 +3509,7 @@
         if (!glassScene || document.hidden || document.body.classList.contains('camera-mode')) return;
         const fadingFog = glassScene === 'fog' && !stillWeather.matches &&
           now - (fogStrokes.at(-1)?.time ?? -Infinity) < fogReturnMs;
-        const animated = glassScene !== 'fog' && !stillWeather.matches;
+        const animated = glassScene !== 'fog' && (!stillWeather.matches || splashes.length || scorch);
         if (now - glassPaintedAt < 30 && (fadingFog || animated)) {
           glassFrame = requestAnimationFrame(drawWeatherGlass);
           return;
@@ -3465,12 +3521,15 @@
         } else if (stillWeather.matches) {
           weatherParticles.forEach((p, i) => {
             if (glassScene === 'snow') paintSnowflake(p.x, p.y, p.size * 1.4, i, .54);
-            else paintDroplet(p.x, p.y, p.size, .55);
+            else if (p.runoff) {
+              if (p.runoff.began + 900 > now) paintDroplet(p.runoff.x, p.runoff.y + 12, p.runoff.size, .55);
+            } else paintDroplet(p.x, p.y, p.size, .55);
           });
         } else {
           paintPrecipitation(now);
           if (glassScene === 'storm') paintLightning(now);
         }
+        paintTouchWeather(now);
         if (animated || fadingFog) glassFrame = requestAnimationFrame(drawWeatherGlass);
       }
 
@@ -3483,6 +3542,7 @@
         if (!visible) {
           cancelAnimationFrame(glassFrame);
           glassFrame = 0;
+          weatherTouch = null;
         }
         const resized = glassWidth !== innerWidth || glassHeight !== innerHeight;
         if (scene !== glassScene || resized) {
@@ -3500,6 +3560,10 @@
           fogStrokes = [];
           fogPointer = null;
           strike = null;
+          splashes = [];
+          scorch = null;
+          weatherTouch = null;
+          tappedStrike = null;
           nextStrike = now + 1500;
         }
         if (visible && !glassFrame) glassFrame = requestAnimationFrame(drawWeatherGlass);
@@ -3510,7 +3574,59 @@
             event.target.closest('button, input, select, a')) return;
         fogPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
       });
+      document.addEventListener('pointerdown', event => {
+        if (weatherGlass.hidden || !event.isPrimary || event.button !== 0 ||
+            !['rain', 'storm'].includes(glassScene) || event.target.closest('.drawer, dialog, .drawer-backdrop')) return;
+        const now = performance.now();
+        const { clientX: x, clientY: y, pointerId: id } = event;
+        weatherTouch = { x, y, id, splashedAt: now };
+        splashes.push({ x, y, began: now, angle: Math.random() * 2 * Math.PI });
+        if (glassScene === 'storm' && now - lastTouchStrike >= 1800) {
+          if (stillWeather.matches) {
+            scorch = { x, y, began: now };
+            lastTouchStrike = now;
+          } else {
+            tappedStrike = { x, y };
+            nextStrike = now;
+          }
+        }
+        if (!glassFrame) glassFrame = requestAnimationFrame(drawWeatherGlass);
+      }, { passive: true });
       window.addEventListener('pointermove', event => {
+        if (event.pointerId === weatherTouch?.id) {
+          const now = performance.now();
+          const dx = event.clientX - weatherTouch.x;
+          const dy = event.clientY - weatherTouch.y;
+          const distance = Math.hypot(dx, dy);
+          if (distance >= 6) {
+            const edgeX = event.clientX + dx / distance * 17;
+            const edgeY = event.clientY + dy / distance * 17;
+            let runoff = null;
+            for (const particle of weatherParticles) {
+              if (particle.runoff || now - particle.start < particle.duration) continue;
+              const progress = Math.max(0, Math.min(1, (
+                (particle.x - weatherTouch.x) * dx + (particle.y - weatherTouch.y) * dy
+              ) / distance ** 2));
+              const x = weatherTouch.x + dx * progress;
+              const y = weatherTouch.y + dy * progress;
+              if (Math.hypot(particle.x - x, particle.y - y) > 22) continue;
+              if (!runoff) {
+                runoff = { x: edgeX, y: edgeY, size: particle.size, began: now };
+                particle.runoff = runoff;
+              } else {
+                runoff.size = Math.min(6, Math.hypot(runoff.size, particle.size));
+                particle.runoff = { ...runoff, began: now - 900 };
+              }
+            }
+            weatherTouch.x = event.clientX;
+            weatherTouch.y = event.clientY;
+          }
+          if (now - weatherTouch.splashedAt >= 75) {
+            const { x, y } = weatherTouch;
+            splashes.push({ x, y, began: now, angle: Math.random() * 2 * Math.PI });
+            weatherTouch.splashedAt = now;
+          }
+        }
         if (event.pointerId !== fogPointer?.id) return;
         const to = { id: event.pointerId, x: event.clientX, y: event.clientY };
         if (Math.hypot(to.x - fogPointer.x, to.y - fogPointer.y) < 3) return;
@@ -3520,7 +3636,10 @@
         if (!glassFrame) glassFrame = requestAnimationFrame(drawWeatherGlass);
       }, { passive: true });
       for (const eventName of ['pointerup', 'pointercancel', 'blur']) {
-        window.addEventListener(eventName, () => { fogPointer = null; });
+        window.addEventListener(eventName, () => {
+          fogPointer = null;
+          weatherTouch = null;
+        });
       }
       window.addEventListener('resize', syncWeatherGlass);
       stillWeather.addEventListener('change', syncWeatherGlass);
