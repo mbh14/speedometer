@@ -365,7 +365,11 @@ class SpeedometerOverlayService : Service(), LocationListener {
             val glow = needleGlow(now)
             if (glow != glowTarget) postInvalidateOnAnimation()
             brush.style = Paint.Style.FILL
-            brush.color = Color.argb((65 + 190 * glow).roundToInt(), 255, 117, 106)
+            brush.color = Color.rgb(
+                (137 + 118 * glow).roundToInt(),
+                (54 + 63 * glow).roundToInt(),
+                (47 + 59 * glow).roundToInt()
+            )
             brush.strokeWidth = 2.7f
             if (glow > 0f) brush.setShadowLayer(4f * glow, 0f, 0f, Color.argb((200 * glow).roundToInt(), 255, 68, 59))
             canvas.drawLine(60f, 61f, 60 + cos(angle).toFloat() * 41, 61 + sin(angle).toFloat() * 41, brush)

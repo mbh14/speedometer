@@ -854,13 +854,22 @@
       #gpsDashboardAction { padding: 0; border: 0; font-size: 10px; }
       .drive-tools { left: max(95px, calc(env(safe-area-inset-left) + 89px)); }
     }
-    #needleGroup { transition: opacity .65s ease-out; }
+    #needleGroup { transition: filter .65s ease-out; }
+    #needleLeft stop, #needleRight stop { transition: stop-color .65s ease-out; }
+    #needleGroup line { transition: stroke .65s ease-out; }
     #needleGlow feDropShadow { transition: flood-opacity .65s ease-out; }
-    body.gps-unavailable #needleGroup { opacity: .25; }
+    body.gps-unavailable #needleGroup {
+      filter: drop-shadow(0 0 1px transparent) drop-shadow(0 0 4px transparent) drop-shadow(0 0 9px transparent);
+    }
+    body.gps-unavailable #needleLeft stop:first-child { stop-color: #ad4b41; }
+    body.gps-unavailable #needleLeft stop:last-child { stop-color: #862d28; }
+    body.gps-unavailable #needleRight stop:first-child { stop-color: #742421; }
+    body.gps-unavailable #needleRight stop:last-child { stop-color: #46191b; }
+    body.gps-unavailable #needleGroup line { stroke: #bc5b4d; }
     body.gps-unavailable #needleGlow feDropShadow { flood-opacity: 0; }
     .dial-digital-speed[data-unavailable="true"] .speed-point { visibility: hidden; }
     @media (prefers-reduced-motion: reduce) {
-      #needleGroup, #needleGlow feDropShadow { transition: none; }
+      #needleGroup, #needleLeft stop, #needleRight stop, #needleGroup line, #needleGlow feDropShadow { transition: none; }
     }
     #tripPanel {
       width: min(410px, calc(100% - 24px));
