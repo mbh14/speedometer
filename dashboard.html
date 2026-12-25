@@ -1516,7 +1516,29 @@
     }
     body[data-weather-day="day"] .weather-scene { --weather-sky: linear-gradient(#4788be50, transparent 68%); }
     body[data-weather-day="night"] .weather-scene {
-      --weather-sky: radial-gradient(circle at 79% 14%, #c9e3ff60 0 1.2%, #5688b131 2%, transparent 25%), linear-gradient(#101834aa, transparent 72%);
+      --weather-sky: linear-gradient(#101834aa, transparent 72%);
+    }
+    .weather-sun, .weather-moon {
+      display: none;
+      position: absolute;
+      top: 12%;
+      right: 17%;
+      width: clamp(22px, 5vw, 42px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+    }
+    .weather-sun {
+      background: radial-gradient(circle at 38% 35%, #fffbe8, #fff0b8 62%, #f4c579 97%);
+      box-shadow: 0 0 13px #ffeab58a, 0 0 40px #f5b86c66;
+    }
+    body[data-weather-day="day"] .weather-sun,
+    body[data-weather-day="night"] .weather-moon { display: block; }
+    body:is([data-weather="rain"], [data-weather="storm"], [data-weather="snow"]) :is(.weather-sun, .weather-moon) {
+      opacity: .28;
+    }
+    body:is([data-weather="fog"], [data-weather="haze"]) :is(.weather-sun, .weather-moon) {
+      opacity: .6;
+      filter: blur(1.4px);
     }
     body[data-weather="clear"][data-weather-day="day"] .weather-scene::before {
       background: radial-gradient(ellipse at 78% 8%, #fff0ae92, #ffc46b47 9%, transparent 37%);
@@ -1623,7 +1645,7 @@
 </head>
 <body class="gps-unavailable">
   <video id="cameraPreview" playsinline muted autoplay hidden aria-hidden="true"></video>
-  <div class="weather-scene" aria-hidden="true"><div class="weather-air"></div><div class="weather-temperature"></div></div>
+  <div class="weather-scene" aria-hidden="true"><div class="weather-sun"></div><canvas class="weather-moon" id="weatherMoon" width="80" height="80"></canvas><div class="weather-air"></div><div class="weather-temperature"></div></div>
   <canvas id="weatherGlass" hidden aria-hidden="true"></canvas>
   <div class="binnacle-hood" aria-hidden="true"></div>
 
@@ -3338,6 +3360,41 @@
       let weatherReceivedAt = -Infinity;
       let weatherDemoActive = false;
       let weatherWindLean = .18;
+      let moonDrawnAt = -Infinity;
+
+      function updateWeatherMoon(now) {
+        if (document.body.dataset.weatherDay !== 'night' || Math.abs(now - moonDrawnAt) < 60000) return;
+        const canvas = el('weatherMoon');
+        const context = canvas.getContext('2d');
+        if (!context) return;
+        moonDrawnAt = now;
+        // Mean lunation anchored to the NASA new moon of 2000-01-06 at 18:14 UTC.
+        const cycle = 29.530588 * 86400000;
+        const age = ((now - Date.UTC(2000, 0, 6, 18, 14)) % cycle + cycle) % cycle;
+        const phase = age / cycle * Math.PI * 2;
+        const lightX = Math.sin(phase);
+        const lightZ = -Math.cos(phase);
+        const size = canvas.width;
+        const image = context.createImageData(size, size);
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const nx = (x + .5 - size / 2) / (size / 2 - 1);
+            const ny = (y + .5 - size / 2) / (size / 2 - 1);
+            const radius = Math.hypot(nx, ny);
+            if (radius > 1) continue;
+            const nz = Math.sqrt(1 - radius ** 2);
+            const sun = Math.max(0, nx * lightX + nz * lightZ);
+            const texture = 7 * Math.sin(nx * 15 + ny * 9) + 4 * Math.cos(nx * 28 - ny * 19);
+            const level = 28 + Math.sqrt(sun) * (207 + texture);
+            const index = (y * size + x) * 4;
+            image.data[index] = level * .94;
+            image.data[index + 1] = level * .98;
+            image.data[index + 2] = Math.min(255, level * 1.06);
+            image.data[index + 3] = Math.min(255, (1 - radius) * size * 140);
+          }
+        }
+        context.putImageData(image, 0, 0);
+      }
 
       function applyWeatherWind(speed = 0, direction = 270) {
         const gust = Number.isFinite(speed) ? Math.max(0, Math.min(speed, 60)) : 0;
@@ -3904,6 +3961,7 @@
             code >= 2 ? 'cloud' : 'clear';
           document.body.dataset.weather = scene;
           document.body.dataset.weatherDay = is_day === 1 ? 'day' : 'night';
+          updateWeatherMoon(Date.now());
           const feelsLike = Number.isFinite(current.apparent_temperature) ? current.apparent_temperature : temperature_2m;
           document.body.dataset.weatherTemp = !Number.isFinite(feelsLike) ? 'mild' :
             feelsLike >= 32 ? 'hot' : feelsLike <= 3 ? 'cold' : feelsLike <= 12 ? 'chilly' : 'mild';
@@ -3942,6 +4000,7 @@
         const [scene, daylight, temperature, wind] = el('weatherDemo').value.split(' ');
         document.body.dataset.weather = scene;
         document.body.dataset.weatherDay = daylight;
+        updateWeatherMoon(Date.now());
         document.body.dataset.weatherTemp = temperature;
         applyWeatherWind(Number(wind));
         el('stopWeatherDemo').hidden = false;
@@ -4038,6 +4097,7 @@
 
       function updateDriveTools() {
         const now = Date.now();
+        updateWeatherMoon(now);
         const clock = el('driveClock');
         const time = clockFormats[state.clockFormat].format(now);
         const formatLabel = 'Clock: ' + clockLabels[state.clockFormat];
