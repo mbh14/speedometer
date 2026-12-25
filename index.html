@@ -255,6 +255,7 @@
     .mode-badge {
       position: relative;
       z-index: 2;
+      min-width: 112px;
       padding: 5px 13px;
       border-radius: 999px;
       font-size: 13px;
@@ -266,7 +267,10 @@
       background: #132838;
       border: 1px solid #5b9ab5;
       box-shadow: 0 0 10px rgba(56, 189, 248, 0.18);
+      cursor: pointer;
     }
+    .mode-badge::after { content: '⇄'; margin-left: 6px; }
+    .mode-badge:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
     .mode-badge.walking {
       color: #cbffe8;
@@ -1666,7 +1670,7 @@
       <!-- Layer 3 (z-index: 25): Curved domed glass glare highlight -->
       <div class="glass-glare"></div>
     </div>
-        <div class="mode-badge" id="modeBadge">VEHICLE</div>
+        <button class="mode-badge" id="modeBadge" type="button">Vehicle</button>
       </div>
     </div>
     <div class="instrument-footer">
@@ -3050,6 +3054,9 @@
         syncScaleOptions();
         const cfg = MODES[state.mode];
         modeBadge.textContent = cfg.label;
+        modeBadge.setAttribute("aria-label", state.mode === "vehicle"
+          ? "Vehicle mode. Switch to Walking"
+          : "Walking mode. Switch to Vehicle");
         modeBadge.className = "mode-badge" + (state.mode === "walking" ? " walking" : "");
 
         modeVehicleBtn.className = "mode-btn" + (state.mode === "vehicle" ? " active vehicle" : "");
@@ -3652,6 +3659,7 @@
 
       modeVehicleBtn.addEventListener("click", () => switchMode("vehicle"));
       modeWalkingBtn.addEventListener("click", () => switchMode("walking"));
+      modeBadge.addEventListener("click", () => switchMode(state.mode === "vehicle" ? "walking" : "vehicle"));
 
       function toggleGpsTracking() {
         if (watchId !== null) stopGPS();
