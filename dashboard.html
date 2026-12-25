@@ -2014,6 +2014,7 @@
         </select>
         <button class="action-btn" id="startWeatherDemo" type="button">Preview effect</button>
         <button class="action-btn" id="stopWeatherDemo" type="button" hidden>End preview</button>
+        <button class="action-btn" id="wipeFogGlass" type="button" hidden>Wipe glass clean</button>
         <small class="gps-meta">Demos work without GPS or internet. Swipe the fog to clear it.</small>
       </div>
     </details>
@@ -3502,6 +3503,9 @@
           glass.stroke();
         }
         glass.globalCompositeOperation = 'source-over';
+        for (const { beads } of fogStrokes) {
+          for (const { x, y, size } of beads) paintDroplet(x, y, size, .52);
+        }
       }
 
       function drawWeatherGlass(now) {
@@ -3539,6 +3543,8 @@
         const scene = ['fog', 'rain', 'snow', 'storm'].includes(weather) ? weather : '';
         const visible = scene && !document.hidden && !document.body.classList.contains('camera-mode');
         weatherGlass.hidden = !visible;
+        const wipeButton = el('wipeFogGlass');
+        wipeButton.hidden = !visible || scene !== 'fog' || fogStrokes.length === 0;
         if (!visible) {
           cancelAnimationFrame(glassFrame);
           glassFrame = 0;
@@ -3630,11 +3636,31 @@
         if (event.pointerId !== fogPointer?.id) return;
         const to = { id: event.pointerId, x: event.clientX, y: event.clientY };
         if (Math.hypot(to.x - fogPointer.x, to.y - fogPointer.y) < 3) return;
-        fogStrokes.push({ from: fogPointer, to, time: performance.now() });
+        const dx = to.x - fogPointer.x;
+        const dy = to.y - fogPointer.y;
+        const distance = Math.hypot(dx, dy);
+        const beadCount = Math.max(1, Math.min(12, Math.round(distance / 13)));
+        const beads = Array.from({ length: beadCount }, (_, index) => {
+          const along = (index + .5) / beadCount;
+          const edge = (Math.random() < .5 ? -1 : 1) * (10 + Math.random() * 11);
+          return {
+            x: fogPointer.x + dx * along - dy / distance * edge,
+            y: fogPointer.y + dy * along + dx / distance * edge,
+            size: .9 + Math.random() * 1.4
+          };
+        });
+        fogStrokes.push({ from: fogPointer, to, time: performance.now(), beads });
         if (fogStrokes.length > 240) fogStrokes.shift();
+        el('wipeFogGlass').hidden = false;
         fogPointer = to;
         if (!glassFrame) glassFrame = requestAnimationFrame(drawWeatherGlass);
       }, { passive: true });
+      el('wipeFogGlass').addEventListener('click', () => {
+        fogStrokes = [];
+        fogPointer = null;
+        closeDrawer();
+        syncWeatherGlass();
+      });
       for (const eventName of ['pointerup', 'pointercancel', 'blur']) {
         window.addEventListener(eventName, () => {
           fogPointer = null;
