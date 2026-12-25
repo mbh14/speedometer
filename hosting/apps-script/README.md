@@ -1,0 +1,14 @@
+# Personal web ETA
+
+The Pages dashboard sends the active route to a Google-hosted Apps Script web app. Apps Script checks a personal access code before requesting traffic-aware driving estimates with a server-side Google Routes API key. The dashboard asks for the code when starting a route, retains it in memory for that route and removes it when the route ends or the tab reloads. It does not use Google sign-in. The endpoint URL can appear in the Pages output. The key and access code must never appear there.
+
+## After deployment approval
+
+1. Inspect the existing Apps Script project and deployments. Use a separate deployment or project if an existing one serves another client. Copy in the reviewed Code.gs from this folder.
+2. Add the script properties GOOGLE_ROUTES_API_KEY and SPEEDOMETER_ETA_TOKEN through Apps Script settings. Use a server-side key restricted to Routes API, and set billing protections and quotas in Google Cloud. Use a unique randomly generated access code of at least 32 characters from a password manager. Keep it exclusively in Script Properties and your password manager. Review Google's Routes API display, privacy and attribution requirements before publishing.
+3. Deploy as a web app that executes as the project owner. The access setting must allow the browser to reach the handler without a Google sign-in redirect. The script enforces owner access through the personal access code. If account policy forbids that access setting, stop and reassess. Do not use the editor-only development URL in Pages.
+4. Set SPEEDOMETER_ROUTES_ENDPOINT to the deployed HTTPS URL in the form https://script.google.com/macros/s/DEPLOYMENT_ID/exec. Build locally with npm run build:web, retaining the existing public Google OAuth client ID used for Sheets sync. Clear any private build variables and audit the generated index.html for saved stops, keys and access codes. The dashboard automatically selects the password field and text/plain POST for this Apps Script URL.
+5. Before publishing Pages, test the locally served build from a browser with a public test destination. Confirm that an incorrect code fails and stops route retries, a valid code returns traffic-aware ETA, and the response is readable through the Apps Script redirects. The text/plain POST avoids a JSON preflight; it does not guarantee readable CORS responses. If browser CORS fails, pause rather than publishing a broken integration.
+6. Obtain approval to publish Pages after the pilot. Recheck with the phone on mobile data and the laptop off. Confirm opening Google Maps still works without entering an access code.
+
+If the code is disclosed, replace SPEEDOMETER_ETA_TOKEN in Script Properties and remove the old code from your password manager. To disable web ETA, archive the relevant deployment or rebuild Pages without the endpoint.

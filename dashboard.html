@@ -909,7 +909,7 @@
       letter-spacing: 0;
     }
     #routePanel form { display: grid; gap: 9px; }
-    #routeDestination { width: 100%; }
+    #routeDestination, #routeAccessCode { width: 100%; }
     #routePanel .route-actions { display: flex; flex-wrap: wrap; gap: 8px; }
     .route-attribution { font: 400 12px/1.1 Roboto, sans-serif; color: #fff; white-space: nowrap; }
     #routeBadgeDetails { color: #d5e1ee; font: 650 11px/1.1 system-ui, sans-serif; }
@@ -1906,9 +1906,14 @@
     <form id="routeForm">
       <label for="routeDestination">Destination</label>
       <input id="routeDestination" type="text" maxlength="200" required placeholder="Address or place" />
+      <div id="routeAccess" hidden>
+        <label for="routeAccessCode">ETA access code</label>
+        <input id="routeAccessCode" type="password" autocomplete="off" spellcheck="false" maxlength="256" />
+      </div>
       <label id="savedStopLabel" hidden>Usual stops
         <select id="savedStop"><option value="">Choose a saved stop</option></select>
       </label>
+      <p id="routeWebDisclosure" class="gps-meta" hidden><a href="./eta-policy.html" target="_blank" rel="noopener">ETA terms and privacy</a></p>
       <p id="routeStatus" class="gps-meta" role="status"></p>
       <span class="route-attribution" id="routeAttribution" hidden translate="no">Google Maps</span>
       <div class="route-actions">
@@ -3383,6 +3388,13 @@
       const routeEndpoint = document.querySelector('meta[name="speedometer-routes-endpoint"]')?.content;
       const routePanel = el('routePanel');
       const routeInput = el('routeDestination');
+      const routeAccessCode = el('routeAccessCode');
+      const ownerEta = !window.ReactNativeWebView &&
+        /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(routeEndpoint || '');
+      el('routeAccess').hidden = !ownerEta;
+      el('routeWebDisclosure').hidden = !ownerEta;
+      routeAccessCode.required = ownerEta;
+      routePanel.addEventListener('close', () => { routeAccessCode.value = ''; });
       const savedStop = el('savedStop');
       const savedStops = JSON.parse(el('savedStops')?.textContent || '[]');
       if (savedStops.length) {
@@ -4603,7 +4615,7 @@
 
       async function refreshRoute(now = Date.now()) {
         const route = activeRoute;
-        if (!route || route.controller || document.hidden || !routeFixIsFresh(now) ||
+        if (!route || (ownerEta && !route.accessCode) || route.controller || document.hidden || !routeFixIsFresh(now) ||
             now - route.requestedAt < routeRefreshMs) return;
         const { latitude, longitude } = lastRouteFix;
         const controller = new AbortController();
@@ -4612,14 +4624,23 @@
         route.requestedAt = now;
         renderRoute(now);
         try {
+          const input = { latitude, longitude, destination: route.query };
+          if (ownerEta) input.token = route.accessCode;
           const response = await fetch(routeEndpoint, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ latitude, longitude, destination: route.query }),
+            headers: { 'Content-Type': ownerEta ? 'text/plain' : 'application/json' },
+            body: JSON.stringify(input),
+            ...(ownerEta && { credentials: 'omit', referrerPolicy: 'no-referrer' }),
             signal: controller.signal
           });
           if (!response.ok) throw new Error('Route request failed');
-          const { durationSeconds, distanceMeters } = await response.json();
+          const result = await response.json();
+          if (ownerEta && result.code === 'UNAUTHORIZED') {
+            route.accessCode = '';
+            route.error = 'ETA access code was rejected. Open Route ETA and try again.';
+            return;
+          }
+          const { durationSeconds, distanceMeters } = result;
           if (!Number.isFinite(durationSeconds) || durationSeconds < 0 ||
               !Number.isFinite(distanceMeters) || distanceMeters < 0) throw new Error('Invalid route estimate');
           route.estimate = { durationSeconds, distanceMeters, updatedAt: Date.now(), arrivalAt: now + durationSeconds * 1000 };
@@ -4678,6 +4699,8 @@
         if (!destination) return;
         clearRoute();
         activeRoute = { destination, query, requestedAt: -Infinity };
+        if (ownerEta) activeRoute.accessCode = routeAccessCode.value;
+        routeAccessCode.value = '';
         routePanel.close();
         if (watchId === null) startGPS();
         renderRoute();
