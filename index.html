@@ -3279,6 +3279,7 @@
       let weatherParticles = [];
       let fogStrokes = [];
       let fogPointer = null;
+      const fogReturnMs = 5000;
       let strike = null;
       let nextStrike = 0;
 
@@ -3425,11 +3426,20 @@
         mist.addColorStop(1, '#d0e0eb37');
         glass.fillStyle = mist;
         glass.fillRect(0, 0, glassWidth, glassHeight);
-        fogStrokes = fogStrokes.filter(stroke => now - stroke.time < 22000);
         glass.globalCompositeOperation = 'destination-out';
         glass.lineCap = 'round';
+        glass.lineWidth = 35;
+        glass.strokeStyle = 'rgba(0,0,0,.18)';
+        glass.beginPath();
+        for (const { from, to } of fogStrokes) {
+          glass.moveTo(from.x, from.y);
+          glass.lineTo(to.x, to.y);
+        }
+        glass.stroke();
         for (const { from, to, time } of fogStrokes) {
-          const strength = Math.min(1, (22000 - (now - time)) / 6000);
+          const progress = Math.max(0, (now - time) / fogReturnMs);
+          if (progress >= 1) continue;
+          const strength = (1 - progress) ** 2;
           glass.strokeStyle = 'rgba(0,0,0,' + strength * .4 + ')';
           glass.lineWidth = 53;
           glass.beginPath();
@@ -3446,7 +3456,8 @@
       function drawWeatherGlass(now) {
         glassFrame = 0;
         if (!glassScene || document.hidden || document.body.classList.contains('camera-mode')) return;
-        const fadingFog = glassScene === 'fog' && fogStrokes.length && !stillWeather.matches;
+        const fadingFog = glassScene === 'fog' && !stillWeather.matches &&
+          now - (fogStrokes.at(-1)?.time ?? -Infinity) < fogReturnMs;
         const animated = glassScene !== 'fog' && !stillWeather.matches;
         if (now - glassPaintedAt < 30 && (fadingFog || animated)) {
           glassFrame = requestAnimationFrame(drawWeatherGlass);
