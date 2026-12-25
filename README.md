@@ -45,7 +45,7 @@ The Android development bundle and focused checks of scale timing, meter rollove
 
 ## Google Maps navigation and ETA
 
-**Maps** opens the destination picker. **Open Google Maps** hands the destination to Google Maps for directions and turn-by-turn guidance where available. This works without a Routes API key. On Android, start the floating overlay from Settings first if you want the speed readout over Maps.
+**ETA** opens the destination picker. **Open Google Maps** hands the destination to Google Maps for directions and turn-by-turn guidance where available. This works without a Routes API key. On Android, start the floating overlay from Settings first if you want the speed readout over Maps.
 
 **Show ETA** uses the latest accurate GPS position and refreshes the traffic-aware driving estimate once per minute while the dashboard is visible. It sends the current coordinates and entered destination to the configured ETA server, which forwards them to Google Maps. Estimates are held in memory for the active route and are hidden when there is no fresh GPS fix.
 

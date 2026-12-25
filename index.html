@@ -826,38 +826,101 @@
     .drive-tools {
       position: fixed;
       z-index: 29;
-      inset: max(var(--edge-gap), env(safe-area-inset-top)) max(112px, calc(env(safe-area-inset-right) + 106px)) auto max(138px, calc(env(safe-area-inset-left) + 132px));
+      top: max(calc(max(var(--edge-gap), env(safe-area-inset-top)) + 56px), calc((100dvh - min(88vw, 72dvh, 420px)) / 2 - 60px));
+      left: 50%;
+      transform: translateX(-50%);
       display: grid;
-      justify-items: center;
-      color: #edf7ff;
-      pointer-events: none;
-      font: 750 12px/1.1 system-ui, sans-serif;
+      grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+      gap: 4px;
+      width: min(292px, calc(100% - 2 * max(14px, env(safe-area-inset-left), env(safe-area-inset-right))));
+      padding: 4px;
+      border: 1px solid #60718a;
+      border-bottom-color: #283342;
+      border-radius: 16px;
+      background: linear-gradient(160deg, #5b687a, #263344 26%, #111925 65%, #374657);
+      box-shadow: inset 0 1px #e4f1ff65, inset 0 -1px #ffffff26, 0 3px 0 #070a10, 0 9px 20px #000a;
+      --instrument-light: var(--day-led, #b7f5ff);
+      --instrument-glow: #39bcf455;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
-    #driveClock { text-shadow: 0 1px 4px #000; }
-    #routeButton {
-      pointer-events: auto;
-      min-height: 34px;
-      padding: 3px 6px;
-      border: 1px solid #7290ac75;
-      border-radius: 9px;
-      background: #132235;
-      color: inherit;
-      font: inherit;
-      cursor: pointer;
+    body.night .drive-tools {
+      --instrument-light: var(--led);
+      --instrument-glow: var(--led-soft);
+      border-color: #756657 #4a4138 #2a2421;
+      background: linear-gradient(160deg, #51483f, #25201e 26%, #151313 65%, #38302c);
+    }
+    .drive-instrument {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 2px;
+      min-width: 0;
+      min-height: 62px;
+      padding: 5px 10px;
+      border: 1px solid #080c13;
+      border-radius: 11px;
+      background: linear-gradient(160deg, #172331, #091019 46%, #0d1825);
+      box-shadow: inset 0 2px 5px #000c, inset 0 -1px #a6c8ed30;
+      text-align: left;
+    }
+    body.night .drive-instrument { background: linear-gradient(160deg, #1f1a16, #0e0c0b 53%, #181310); }
+    .drive-instrument-label {
+      color: #c2ccd9;
+      font: 750 10px/1 system-ui, sans-serif;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .drive-instrument-value {
+      color: var(--instrument-light);
+      font: 750 19px/1.04 system-ui, sans-serif;
+      letter-spacing: -.025em;
+      text-shadow: 0 0 9px var(--instrument-glow), 0 2px 2px #000;
+    }
+    #driveClock { font-size: 21px; }
+    #routeButton { cursor: pointer; transition: box-shadow .14s ease; }
+    #routeButton::after {
+      content: '';
+      position: absolute;
+      top: 9px;
+      right: 11px;
+      width: 5px;
+      height: 5px;
+      border-top: 1.5px solid var(--instrument-light);
+      border-right: 1.5px solid var(--instrument-light);
+      transform: rotate(45deg);
+    }
+    #routeButton:active { box-shadow: inset 0 3px 9px #000, inset 0 0 0 1px var(--instrument-glow); }
+    #routeButton:focus-visible { outline: 2px solid var(--instrument-light); outline-offset: 1px; }
+    #routeButton[data-state="idle"] #routeButtonLabel, #routeButton[data-state="waiting"] #routeButtonLabel {
+      font-size: 15px;
+      letter-spacing: 0;
     }
     #routePanel form { display: grid; gap: 9px; }
     #routeDestination { width: 100%; }
     #routePanel .route-actions { display: flex; flex-wrap: wrap; gap: 8px; }
     .route-attribution { font: 400 12px/1.1 Roboto, sans-serif; color: #fff; white-space: nowrap; }
-    #routeBadgeAttribution { margin-top: 2px; }
-    #routeBadgeDetails { margin-top: 2px; font-size: 11px; font-weight: 600; }
+    #routeBadgeDetails { color: #d5e1ee; font: 650 11px/1.1 system-ui, sans-serif; }
     #routeBadgeAttribution:not([hidden]), #routeBadgeDetails:not([hidden]) { display: block; }
     @media (max-width: 400px) {
       .status-pill { display: grid; gap: 2px; }
       #gpsDashboardAction { padding: 0; border: 0; font-size: 10px; }
-      .drive-tools { left: max(95px, calc(env(safe-area-inset-left) + 89px)); }
+    }
+    @media (orientation: portrait) and (max-height: 570px) {
+      .stage { padding-top: max(116px, calc(env(safe-area-inset-top) + 104px)); }
+    }
+    @media (orientation: landscape) {
+      .drive-tools {
+        --gauge-side-space: calc((100vw - min(88vw, 72dvh, 420px)) / 2);
+        top: 50%;
+        left: calc((var(--gauge-side-space) + env(safe-area-inset-left)) / 2);
+        transform: translate(-50%, -50%);
+        grid-template-columns: minmax(0, 1fr);
+        width: min(174px, calc(var(--gauge-side-space) - 24px - env(safe-area-inset-left)));
+      }
+      .drive-instrument { min-height: 48px; }
     }
     #needleGroup { transition: filter .65s ease-out; }
     #needleLeft stop, #needleRight stop { transition: stop-color .65s ease-out; }
@@ -1402,9 +1465,13 @@
   </button>
 
   <div class="drive-tools">
-    <time id="driveClock" aria-label="Local time"></time>
-    <button id="routeButton" type="button" aria-haspopup="dialog" aria-controls="routePanel">
-      <span id="routeButtonLabel">Maps</span>
+    <div class="drive-instrument">
+      <span class="drive-instrument-label" aria-hidden="true">Time</span>
+      <time id="driveClock" class="drive-instrument-value" aria-label="Local time"></time>
+    </div>
+    <button id="routeButton" class="drive-instrument" data-state="idle" type="button" aria-haspopup="dialog" aria-controls="routePanel">
+      <span class="drive-instrument-label">ETA</span>
+      <span id="routeButtonLabel" class="drive-instrument-value">Set route</span>
       <span id="routeBadgeDetails" hidden></span>
       <span class="route-attribution" id="routeBadgeAttribution" hidden translate="no">Google Maps</span>
     </button>
@@ -1593,7 +1660,7 @@
 
   <dialog id="routePanel" aria-labelledby="routeTitle">
     <div class="drawer-header">
-      <strong id="routeTitle">Google Maps navigation</strong>
+      <strong id="routeTitle">Route ETA</strong>
       <button id="closeRouteBtn" class="close-btn" type="button" aria-label="Close navigation">&times;</button>
     </div>
     <form id="routeForm">
@@ -3029,27 +3096,28 @@
         const freshEstimate = estimate && routeFixIsFresh(now) && !route.error && now - estimate.updatedAt < 2 * routeRefreshMs;
         let message = routeEndpoint ? 'Enter a destination to estimate your arrival.' :
           'Open Google Maps to see your ETA. Dashboard ETA has not been configured.';
-        let buttonLabel = 'Maps';
+        let buttonLabel = 'Set route';
         let badgeDetails = '';
         if (route) {
           if (estimate) {
             const arrival = clockFormats[state.clockFormat].format(estimate.arrivalAt);
             const minutes = Math.max(1, Math.ceil(estimate.durationSeconds / 60));
             const distance = (estimate.distanceMeters / 1000).toFixed(1);
-            buttonLabel = 'ETA ' + arrival;
+            buttonLabel = arrival;
             badgeDetails = freshEstimate ? minutes + ' min · ' + distance + ' km' : 'Last estimate';
             message = route.destination + (freshEstimate ? ' · Arrive ' : ' · Last ETA ') + arrival +
               ' · ' + minutes + ' min · ' + distance + ' km';
           } else if (!routeFixIsFresh(now)) {
-            buttonLabel = 'ETA pending';
+            buttonLabel = 'Waiting for GPS';
             message = 'Waiting for a fresh GPS fix to calculate ETA.';
           } else {
-            buttonLabel = route.error ? 'ETA unavailable' : 'ETA pending';
+            buttonLabel = route.error ? 'Unavailable' : 'Calculating…';
             message = route.error || 'Calculating ETA…';
           }
         }
         if (el('routeStatus').textContent !== message) el('routeStatus').textContent = message;
         if (el('routeButtonLabel').textContent !== buttonLabel) el('routeButtonLabel').textContent = buttonLabel;
+        routeButton.dataset.state = estimate ? 'estimated' : route ? 'waiting' : 'idle';
         const details = el('routeBadgeDetails');
         if (details.textContent !== badgeDetails) details.textContent = badgeDetails;
         details.hidden = !badgeDetails;
