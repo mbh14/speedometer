@@ -204,7 +204,7 @@
       align-items: start;
       gap: 12px;
       min-height: 0;
-      padding-top: clamp(0px, calc((100dvh - 490px) * .26), 100px);
+      padding-top: clamp(0px, calc((100dvh - 520px) * .16), 42px);
     }
     .gauge-slot {
       display: grid;
@@ -842,6 +842,8 @@
       gap: 4px;
       justify-self: center;
       width: min(292px, 100%);
+      height: 84px;
+      grid-template-rows: minmax(0, 1fr);
       padding: 4px;
       border: 1px solid #60718a;
       border-bottom-color: #283342;
@@ -866,7 +868,7 @@
       align-items: flex-start;
       gap: 2px;
       min-width: 0;
-      min-height: 62px;
+      min-height: 0;
       padding: 5px 10px;
       border: 1px solid #080c13;
       border-radius: 11px;
@@ -926,9 +928,10 @@
       }
       .drive-tools {
         grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: 48px minmax(0, 1fr);
         width: min(174px, 100%);
+        height: 136px;
       }
-      .drive-instrument { min-height: 48px; }
       .gauge-slot { place-items: center; }
     }
     #needleGroup { transition: filter .65s ease-out; }
