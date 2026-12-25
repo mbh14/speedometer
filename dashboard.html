@@ -1379,7 +1379,7 @@
     }
   </style>
 </head>
-<body>
+<body class="gps-unavailable">
   <video id="cameraPreview" playsinline muted autoplay hidden aria-hidden="true"></video>
   <div class="binnacle-hood" aria-hidden="true"></div>
 
@@ -1494,7 +1494,7 @@
       </div>
 
       <!-- Digital speed readout -->
-      <div class="dial-digital-speed" id="digitalSpeed">0.0<span>km/h</span></div>
+      <div class="dial-digital-speed" id="digitalSpeed" aria-label="Speed unavailable"></div>
 
       <!-- Compact TRIP window below center pivot -->
       <div class="dial-trip-lower">
@@ -2531,7 +2531,7 @@
         if (statusText.textContent !== text) statusText.textContent = text;
         statusPill.dataset.fixState = tone;
         document.body.classList.toggle('gps-unavailable',
-          ['ACQUIRING', 'GPS WEAK', 'GPS LOST', 'GPS ERR', 'NO GPS'].includes(text));
+          ['IDLE', 'ACQUIRING', 'GPS WEAK', 'GPS LOST', 'GPS ERR', 'NO GPS'].includes(text));
         if (text !== 'GPS LIVE' && text !== 'GPS WEAK' && text !== 'GPS HELD') showGpsQuality(null);
       }
 
