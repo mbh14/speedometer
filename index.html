@@ -1342,6 +1342,29 @@
       filter: drop-shadow(0 1px 2px #000) drop-shadow(0 0 2px #000);
     }
     body.camera-mode .mode-badge { background-color: #08101bc9; }
+    body.camera-mode {
+      --camera-surface-strength: calc(var(--camera-dial-opacity, .34) * 100%);
+      --camera-surface-top: #203245;
+      --camera-surface-bottom: #050910;
+    }
+    body.camera-mode.night {
+      --camera-surface-top: #332820;
+      --camera-surface-bottom: #0c0907;
+    }
+    body.camera-mode :is(.status-pill, .menu-btn, .drive-instrument, .bearing-readout, .trip-controls) {
+      background: linear-gradient(155deg,
+        color-mix(in srgb, var(--camera-surface-top) var(--camera-surface-strength), transparent),
+        color-mix(in srgb, var(--camera-surface-bottom) var(--camera-surface-strength), transparent));
+      border-color: color-mix(in srgb, #829ab5 var(--camera-surface-strength), transparent);
+      box-shadow: none;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+    body.camera-mode :is(.drive-tools, .compass-dial) {
+      background: transparent;
+      border-color: color-mix(in srgb, #829ab5 var(--camera-surface-strength), transparent);
+      box-shadow: none;
+    }
     .drawer {
       width: min(326px, calc(100vw - 20px));
       gap: 5px;
