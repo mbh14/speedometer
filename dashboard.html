@@ -858,7 +858,7 @@
     #needleGlow feDropShadow { transition: flood-opacity .65s ease-out; }
     body.gps-unavailable #needleGroup { opacity: .25; }
     body.gps-unavailable #needleGlow feDropShadow { flood-opacity: 0; }
-    .dial-digital-speed .speed-unavailable { font-size: .9em; font-weight: 800; line-height: 1; }
+    .dial-digital-speed[data-unavailable="true"] .speed-point { visibility: hidden; }
     @media (prefers-reduced-motion: reduce) {
       #needleGroup, #needleGlow feDropShadow { transition: none; }
     }
@@ -2702,9 +2702,10 @@
         e:'0,26 3,23 6,26 6,39 3,42 0,39', f:'0,5 3,8 6,11 6,18 3,21 0,18',
         g:'4,20 16,20 19,23 16,26 4,26 1,23'
       };
-      function speedDigit(number, small = false) {
+      function speedDigit(character, small = false) {
+        const segments = character === '-' ? 'g' : segmentDigits[character] || '';
         return '<svg class="speed-digit' + (small ? ' decimal-digit' : '') + '" viewBox="0 0 20 47" preserveAspectRatio="none" aria-hidden="true">' +
-          Object.entries(segmentShapes).map(([key,points]) => '<polygon class="speed-segment' + (segmentDigits[number].includes(key) ? ' lit' : '') + '" points="' + points + '"/>').join('') + '</svg>';
+          Object.entries(segmentShapes).map(([key,points]) => '<polygon class="speed-segment' + (segments.includes(key) ? ' lit' : '') + '" points="' + points + '"/>').join('') + '</svg>';
       }
       function syncCalculatorGpsSpeed() {
         const useLiveGps = calculatorLiveGps.checked;
@@ -2793,13 +2794,14 @@
       function renderSpeed() {
         const speed = Math.min(999.9, Math.max(0, displaySpeedKmh()));
         const text = state.showDecimal ? speed.toFixed(1) : Math.min(999, Math.round(speed)).toString();
-        const whole = text.split('.')[0].padStart(3, '0');
         const unavailable = document.body.classList.contains('gps-unavailable');
-        const key = unavailable ? '-' : text + ':' + state.showDecimal;
+        const [integer, decimal] = text.split('.');
+        const whole = unavailable ? '---' : integer.padStart(3, '0');
+        const key = (unavailable ? whole : text) + ':' + state.showDecimal;
         if (digitalSpeed.dataset.value !== key) {
-          digitalSpeed.innerHTML = unavailable ? '<span class="speed-unavailable">-</span>' :
-            Array.from(whole, n => speedDigit(Number(n))).join('') +
-            (state.showDecimal ? '<i class="speed-point" aria-hidden="true"></i>' + speedDigit(Number(text.split('.')[1]), true) : '') +
+          digitalSpeed.dataset.unavailable = String(unavailable);
+          digitalSpeed.innerHTML = Array.from(whole, digit => speedDigit(digit)).join('') +
+            (state.showDecimal ? '<i class="speed-point" aria-hidden="true"></i>' + speedDigit(unavailable ? '' : decimal, true) : '') +
             '<span class="speed-unit">km/h</span>';
           digitalSpeed.setAttribute('aria-label', unavailable ? 'Speed unavailable' : text + ' kilometers per hour');
           digitalSpeed.dataset.value = key;
