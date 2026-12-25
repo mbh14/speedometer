@@ -3208,6 +3208,7 @@
         if (!destination) return;
         clearRoute();
         activeRoute = { destination, requestedAt: -Infinity };
+        routePanel.close();
         if (watchId === null) startGPS();
         renderRoute();
         refreshRoute();
