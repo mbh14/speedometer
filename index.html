@@ -211,6 +211,8 @@
       display: grid;
       grid-area: 2 / 1;
       place-items: center;
+      align-content: center;
+      gap: 6px;
       align-self: stretch;
       min-width: 0;
       min-height: 0;
@@ -222,7 +224,7 @@
     /* SINGLE STRICTLY SQUARE DIAL CONTAINER — guarantees a mathematically perfect circle */
     .dial-shell {
       position: relative;
-      width: min(88vw, 100cqw, 100cqh, 420px);
+      width: min(88vw, 100cqw, calc(100cqh - 27px), 420px);
       aspect-ratio: 1 / 1;
       border-radius: 50%;
       box-shadow:
@@ -250,24 +252,11 @@
       pointer-events: none;
     }
 
-    /* Mode badge & scale subtitle */
-    .dial-header {
-      position: absolute;
-      top: 20%;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 12;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      pointer-events: none;
-    }
-
     .mode-badge {
       padding: 3px 10px;
       border-radius: 999px;
       font-size: clamp(9px, 2.3vw, 10.5px);
+      line-height: 1.2;
       font-weight: 800;
       letter-spacing: 0.18em;
       text-transform: uppercase;
@@ -282,14 +271,6 @@
       background: rgba(52, 211, 153, 0.12);
       border-color: rgba(52, 211, 153, 0.38);
       box-shadow: 0 0 10px rgba(52, 211, 153, 0.18);
-    }
-
-    .scale-hint {
-      font-size: clamp(8.5px, 2.1vw, 10.5px);
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      color: rgba(148, 163, 184, 0.88);
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
     }
 
     /* Compact ODO window above center pivot (top: 32%, width: 46%) */
@@ -773,7 +754,6 @@
     body.night #needleGlow feDropShadow { flood-color: var(--led); flood-opacity: .7; }
     body.night .glass-glare { opacity: .2; }
     body.night .mode-badge { color: var(--led); border-color: var(--led-soft); background: #100e09; box-shadow: inset 0 0 9px var(--led-halo); text-shadow: 0 0 6px var(--led-soft); }
-    body.night .scale-hint { color: var(--led); opacity: .6; }
     body.night .lcd-bezel { background: linear-gradient(#060606,#25221c,#080808); box-shadow: 0 2px 5px #000, inset 0 1px 1px #444035; }
     body.night .lcd-row { border-color: #080705; background: #080705; box-shadow: inset 0 2px 6px #000, 0 0 7px var(--led-halo); }
     body.night .digit-wheel { color: var(--led); background: linear-gradient(90deg,#17130d,#292116 50%,#13100b); text-shadow: 0 0 2px var(--led-soft), 0 0 6px var(--led-soft); box-shadow: inset 1px 0 1px #7d6b4844, 1px 0 2px #000; }
@@ -1338,10 +1318,9 @@
     body.camera-mode #ticksLayer, body.camera-mode #labelsLayer {
       filter: drop-shadow(0 1px 2px #000) drop-shadow(0 0 2px #000);
     }
-    body.camera-mode .scale-hint, body.camera-mode .accel-dial {
+    body.camera-mode .accel-dial {
       filter: drop-shadow(0 1px 2px #000) drop-shadow(0 0 2px #000);
     }
-    body.camera-mode .mode-badge { background-color: #08101bc9; }
     body.camera-mode {
       --camera-surface-strength: calc(var(--camera-dial-opacity, .34) * 100%);
       --camera-surface-top: #203245;
@@ -1351,7 +1330,7 @@
       --camera-surface-top: #332820;
       --camera-surface-bottom: #0c0907;
     }
-    body.camera-mode :is(.status-pill, .menu-btn, .drive-instrument, .bearing-readout, .trip-controls),
+    body.camera-mode :is(.status-pill, .menu-btn, .drive-instrument, .bearing-readout, .trip-controls, .mode-badge),
     body.camera-mode #cameraOffBtn {
       background: linear-gradient(155deg,
         color-mix(in srgb, var(--camera-surface-top) var(--camera-surface-strength), transparent),
@@ -1606,12 +1585,6 @@
         <g id="labelsLayer" filter="url(#backlightGlow)"></g>
       </svg>
 
-      <!-- Mode badge & scale subtitle -->
-      <div class="dial-header">
-        <div class="mode-badge" id="modeBadge">VEHICLE</div>
-        <div class="scale-hint" id="scaleHint">0–120 KM/H</div>
-      </div>
-
       <!-- Compact ODO window above center pivot -->
       <div class="dial-odo-upper">
         <div class="lcd-bezel">
@@ -1691,6 +1664,7 @@
       <!-- Layer 3 (z-index: 25): Curved domed glass glare highlight -->
       <div class="glass-glare"></div>
     </div>
+        <div class="mode-badge" id="modeBadge">VEHICLE</div>
       </div>
     </div>
     <div class="instrument-footer">
@@ -2316,7 +2290,6 @@
       const accelerationNeedle = createNeedle(el("accelNeedle"), 0, -75, 75);
 
       const modeBadge = el("modeBadge");
-      const scaleHint = el("scaleHint");
       const digitalSpeed = el("digitalSpeed");
       const odoValue = el("odoValue");
       const tripValue = el("tripValue");
@@ -2754,7 +2727,6 @@
           }
         }
 
-        scaleHint.textContent = `0–${maxScale} KM/H`;
         drawerScaleLabel.textContent = `0–${maxScale} km/h`;
       }
 
