@@ -188,20 +188,37 @@
       z-index: 5;
       width: 100%;
       height: 100dvh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: grid;
+      grid-template-rows: minmax(0, 1fr) auto;
+      gap: 12px;
       padding:
         max(72px, calc(env(safe-area-inset-top) + 60px))
         max(var(--edge-gap), env(safe-area-inset-right))
-        max(20px, env(safe-area-inset-bottom))
+        max(var(--edge-gap), env(safe-area-inset-bottom))
         max(var(--edge-gap), env(safe-area-inset-left));
+    }
+
+    .instrument-layout {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      align-items: start;
+      gap: 12px;
+      min-height: 0;
+      padding-top: clamp(0px, calc((100dvh - 490px) * .26), 100px);
+    }
+    .gauge-slot {
+      display: grid;
+      place-items: start center;
+      align-self: stretch;
+      min-width: 0;
+      min-height: 0;
+      container-type: size;
     }
 
     /* SINGLE STRICTLY SQUARE DIAL CONTAINER — guarantees a mathematically perfect circle */
     .dial-shell {
       position: relative;
-      width: min(88vw, 72dvh, 420px);
+      width: min(88vw, 100cqw, 100cqh, 420px);
       aspect-ratio: 1 / 1;
       border-radius: 50%;
       box-shadow:
@@ -391,18 +408,14 @@
     .dial-digital-speed .speed-unit { margin: 0 0 .08em 3px; font-size: .44em; color: #cad9e9; letter-spacing: 0; text-shadow: none; }
 
     .instrument-footer {
-      position: fixed;
+      position: relative;
       z-index: 28;
-      bottom: max(16px, env(safe-area-inset-bottom));
-      left: 50%;
-      transform: translateX(-50%);
       display: flex;
       gap: 8px;
       align-items: center;
       justify-content: center;
       flex-wrap: wrap;
-      width: max-content;
-      max-width: calc(100% - 16px);
+      width: 100%;
     }
     .trip-controls {
       display: flex;
@@ -465,7 +478,7 @@
     #tripAverageValue { font: 750 20px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
     .trip-average-unit { color: #bbcadd; font: 650 10px/1 system-ui, sans-serif; }
     @media (max-height: 500px) and (orientation: landscape) {
-      .instrument-footer { left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); width: auto; max-width: none; justify-content: space-between; transform: none; pointer-events: none; }
+      .instrument-footer { justify-content: space-between; pointer-events: none; }
       .trip-controls { pointer-events: auto; }
     }
 
@@ -824,15 +837,11 @@
     #tripPanel, #tutorialPanel, #routePanel { margin:auto; width:min(360px, calc(100vw - 28px)); max-height:85dvh; padding:14px; border:1px solid #475569; border-radius:14px; background:#101827; color:#f1f5f9; }
     #tripPanel::backdrop, #tutorialPanel::backdrop, #routePanel::backdrop { background:#020617bb; }
     .drive-tools {
-      position: fixed;
-      z-index: 29;
-      top: max(calc(max(var(--edge-gap), env(safe-area-inset-top)) + 56px), calc((100dvh - min(88vw, 72dvh, 420px)) / 2 - 60px));
-      left: 50%;
-      transform: translateX(-50%);
       display: grid;
       grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
       gap: 4px;
-      width: min(292px, calc(100% - 2 * max(14px, env(safe-area-inset-left), env(safe-area-inset-right))));
+      justify-self: center;
+      width: min(292px, 100%);
       padding: 4px;
       border: 1px solid #60718a;
       border-bottom-color: #283342;
@@ -842,7 +851,6 @@
       --instrument-light: var(--day-led, #b7f5ff);
       --instrument-glow: #39bcf455;
       font-variant-numeric: tabular-nums;
-      white-space: nowrap;
     }
     body.night .drive-tools {
       --instrument-light: var(--led);
@@ -874,6 +882,8 @@
       text-transform: uppercase;
     }
     .drive-instrument-value {
+      max-width: 100%;
+      overflow-wrap: anywhere;
       color: var(--instrument-light);
       font: 750 19px/1.04 system-ui, sans-serif;
       letter-spacing: -.025em;
@@ -908,19 +918,18 @@
       .status-pill { display: grid; gap: 2px; }
       #gpsDashboardAction { padding: 0; border: 0; font-size: 10px; }
     }
-    @media (orientation: portrait) and (max-height: 570px) {
-      .stage { padding-top: max(116px, calc(env(safe-area-inset-top) + 104px)); }
-    }
     @media (orientation: landscape) {
+      .instrument-layout {
+        grid-template: minmax(0, 1fr) / minmax(112px, 1fr) minmax(0, 2.4fr) minmax(112px, 1fr);
+        align-items: center;
+        padding-top: 0;
+      }
       .drive-tools {
-        --gauge-side-space: calc((100vw - min(88vw, 72dvh, 420px)) / 2);
-        top: 50%;
-        left: calc((var(--gauge-side-space) + env(safe-area-inset-left)) / 2);
-        transform: translate(-50%, -50%);
         grid-template-columns: minmax(0, 1fr);
-        width: min(174px, calc(var(--gauge-side-space) - 24px - env(safe-area-inset-left)));
+        width: min(174px, 100%);
       }
       .drive-instrument { min-height: 48px; }
+      .gauge-slot { place-items: center; }
     }
     #needleGroup { transition: filter .65s ease-out; }
     #needleLeft stop, #needleRight stop { transition: stop-color .65s ease-out; }
@@ -1464,19 +1473,6 @@
     <span id="gpsSignalDescription" class="settings-sr-only">GPS accuracy unavailable</span>
   </button>
 
-  <div class="drive-tools">
-    <div class="drive-instrument">
-      <span class="drive-instrument-label" aria-hidden="true">Time</span>
-      <time id="driveClock" class="drive-instrument-value" aria-label="Local time"></time>
-    </div>
-    <button id="routeButton" class="drive-instrument" data-state="idle" type="button" aria-haspopup="dialog" aria-controls="routePanel">
-      <span class="drive-instrument-label">ETA</span>
-      <span id="routeButtonLabel" class="drive-instrument-value">Set route</span>
-      <span id="routeBadgeDetails" hidden></span>
-      <span class="route-attribution" id="routeBadgeAttribution" hidden translate="no">Google Maps</span>
-    </button>
-  </div>
-
   <button id="cameraOffBtn" class="menu-btn" type="button" aria-label="Turn off Live View" title="Turn off Live View" hidden>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M9 6h5a2 2 0 0 1 2 2v2l5-3v10l-3-1.8M16 16v1a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h1M3 3l18 18"/>
@@ -1489,6 +1485,20 @@
   </button>
 
   <main class="stage">
+    <div class="instrument-layout">
+      <div class="drive-tools">
+        <div class="drive-instrument">
+          <span class="drive-instrument-label" aria-hidden="true">Time</span>
+          <time id="driveClock" class="drive-instrument-value" aria-label="Local time"></time>
+        </div>
+        <button id="routeButton" class="drive-instrument" data-state="idle" type="button" aria-haspopup="dialog" aria-controls="routePanel">
+          <span class="drive-instrument-label">ETA</span>
+          <span id="routeButtonLabel" class="drive-instrument-value">Set route</span>
+          <span id="routeBadgeDetails" hidden></span>
+          <span class="route-attribution" id="routeBadgeAttribution" hidden translate="no">Google Maps</span>
+        </button>
+      </div>
+      <div class="gauge-slot">
     <!-- Single strictly square dial container -->
     <div class="dial-shell">
       <!-- Layer 1 (z-index: 10): ALL concentric outer trim, 3D chrome bezel, shadow cavity, dial face, scale arcs, ticks & labels -->
@@ -1637,26 +1647,26 @@
       <!-- Layer 3 (z-index: 25): Curved domed glass glare highlight -->
       <div class="glass-glare"></div>
     </div>
+      </div>
+    </div>
+    <div class="instrument-footer">
+      <div id="bearingReadout" class="bearing-readout" role="img" data-fix="false" aria-label="GPS bearing unavailable">
+        <div class="compass-dial" aria-hidden="true">
+          <div class="compass-ring" id="compassRing"><span class="compass-n">N</span><span class="compass-e">E</span><span class="compass-s">S</span><span class="compass-w">W</span></div>
+          <div class="compass-pointer"></div>
+        </div>
+        <div class="compass-values" aria-hidden="true"><span id="compassDirection">—</span><span id="compassDegrees">–––°</span></div>
+      </div>
+      <div class="trip-controls">
+        <button id="openTripsBtn" type="button" aria-haspopup="dialog" aria-controls="tripPanel">Trip A</button>
+        <div id="tripAverage">
+          <span class="trip-average-label">Avg</span>
+          <span id="tripAverageValue">0.0</span>
+          <span class="trip-average-unit">km/h</span>
+        </div>
+      </div>
+    </div>
   </main>
-  <div class="instrument-footer">
-  <div id="bearingReadout" class="bearing-readout" role="img" data-fix="false" aria-label="GPS bearing unavailable">
-    <div class="compass-dial" aria-hidden="true">
-      <div class="compass-ring" id="compassRing"><span class="compass-n">N</span><span class="compass-e">E</span><span class="compass-s">S</span><span class="compass-w">W</span></div>
-      <div class="compass-pointer"></div>
-    </div>
-    <div class="compass-values" aria-hidden="true"><span id="compassDirection">—</span><span id="compassDegrees">–––°</span></div>
-  </div>
-  <div class="trip-controls">
-    <button id="openTripsBtn" type="button" aria-haspopup="dialog" aria-controls="tripPanel">Trip A</button>
-    <div id="tripAverage">
-      <span class="trip-average-label">Avg</span>
-      <span id="tripAverageValue">0.0</span>
-      <span class="trip-average-unit">km/h</span>
-    </div>
-
-  </div>
-
-  </div>
 
   <dialog id="routePanel" aria-labelledby="routeTitle">
     <div class="drawer-header">
