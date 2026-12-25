@@ -1542,12 +1542,26 @@
     body[data-weather-temp="hot"] .weather-scene { box-shadow: inset 0 -18vh 22vh -17vh #f48a3b9e; }
     body[data-weather-temp="cold"] .weather-scene { box-shadow: inset 0 -18vh 22vh -17vh #7cc8ff9e; }
     body.camera-mode .weather-scene { display: none; }
+    #weatherGlass {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 43;
+      pointer-events: none;
+    }
+    body.camera-mode #weatherGlass { display: none; }
+    body[data-weather="fog"] .stage { touch-action: none; }
+    body[data-weather-temp="hot"] .weather-scene { box-shadow: inset 0 -18vh 22vh -17vh #f48a3b9e; }
+    body[data-weather-temp="cold"] .weather-scene { box-shadow: inset 0 -18vh 22vh -17vh #7cc8ff9e; }
+    body.camera-mode .weather-scene { display: none; }
   </style>
 <meta name="speedometer-google-client-id" content="393052325211-mmgt361eaj63q739g9cfebrfb4b5985i.apps.googleusercontent.com" />
 </head>
 <body class="gps-unavailable">
   <video id="cameraPreview" playsinline muted autoplay hidden aria-hidden="true"></video>
   <div class="weather-scene" aria-hidden="true"></div>
+  <canvas id="weatherGlass" hidden aria-hidden="true"></canvas>
   <div class="binnacle-hood" aria-hidden="true"></div>
 
   <button class="status-pill" id="statusPill" type="button" aria-label="Start GPS" aria-describedby="statusText gpsSignalDescription">
@@ -3199,10 +3213,108 @@
       let weatherCheckedAt = -Infinity;
       let weatherReceivedAt = -Infinity;
 
+      const weatherGlass = el('weatherGlass');
+      const glass = weatherGlass.getContext('2d');
+      const stillWeather = matchMedia('(prefers-reduced-motion: reduce)');
+      const instrumentStage = document.querySelector('.stage');
+      let glassScene = '';
+      let glassFrame = 0;
+      let glassPaintedAt = -Infinity;
+      let glassWidth = 0;
+      let glassHeight = 0;
+      let fogStrokes = [];
+      let fogPointer = null;
+
+      function paintFog(now) {
+        const mist = glass.createLinearGradient(0, 0, glassWidth * .8, glassHeight);
+        mist.addColorStop(0, '#a8bfce4b');
+        mist.addColorStop(.43, '#c0d0da22');
+        mist.addColorStop(.86, '#b2c6d653');
+        mist.addColorStop(1, '#d0e0eb37');
+        glass.fillStyle = mist;
+        glass.fillRect(0, 0, glassWidth, glassHeight);
+        fogStrokes = fogStrokes.filter(stroke => now - stroke.time < 22000);
+        glass.globalCompositeOperation = 'destination-out';
+        glass.lineCap = 'round';
+        for (const { from, to, time } of fogStrokes) {
+          const strength = Math.min(1, (22000 - (now - time)) / 6000);
+          glass.strokeStyle = 'rgba(0,0,0,' + strength * .4 + ')';
+          glass.lineWidth = 53;
+          glass.beginPath();
+          glass.moveTo(from.x, from.y);
+          glass.lineTo(to.x, to.y);
+          glass.stroke();
+          glass.strokeStyle = 'rgba(0,0,0,' + strength + ')';
+          glass.lineWidth = 35;
+          glass.stroke();
+        }
+        glass.globalCompositeOperation = 'source-over';
+      }
+
+      function drawWeatherGlass(now) {
+        glassFrame = 0;
+        if (!glassScene || document.hidden || document.body.classList.contains('camera-mode')) return;
+        const fadingFog = glassScene === 'fog' && fogStrokes.length && !stillWeather.matches;
+        if (now - glassPaintedAt < 30 && fadingFog) {
+          glassFrame = requestAnimationFrame(drawWeatherGlass);
+          return;
+        }
+        glassPaintedAt = now;
+        glass.clearRect(0, 0, glassWidth, glassHeight);
+        paintFog(now);
+        if (fadingFog) glassFrame = requestAnimationFrame(drawWeatherGlass);
+      }
+
+      function syncWeatherGlass() {
+        if (!glass) return;
+        const weather = document.body.dataset.weather;
+        const scene = weather === 'fog' ? weather : '';
+        const visible = scene && !document.hidden && !document.body.classList.contains('camera-mode');
+        weatherGlass.hidden = !visible;
+        if (!visible) {
+          cancelAnimationFrame(glassFrame);
+          glassFrame = 0;
+        }
+        const resized = glassWidth !== innerWidth || glassHeight !== innerHeight;
+        if (scene !== glassScene || resized) {
+          glassScene = scene;
+          glassWidth = innerWidth;
+          glassHeight = innerHeight;
+          const density = Math.min(devicePixelRatio || 1, 1.5);
+          weatherGlass.width = Math.round(glassWidth * density);
+          weatherGlass.height = Math.round(glassHeight * density);
+          glass.setTransform(density, 0, 0, density, 0, 0);
+          fogStrokes = [];
+          fogPointer = null;
+        }
+        if (visible && !glassFrame) glassFrame = requestAnimationFrame(drawWeatherGlass);
+      }
+
+      instrumentStage.addEventListener('pointerdown', event => {
+        if (glassScene !== 'fog' || weatherGlass.hidden || !event.isPrimary || event.button !== 0 ||
+            event.target.closest('button, input, select, a')) return;
+        fogPointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      });
+      window.addEventListener('pointermove', event => {
+        if (event.pointerId !== fogPointer?.id) return;
+        const to = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        if (Math.hypot(to.x - fogPointer.x, to.y - fogPointer.y) < 3) return;
+        fogStrokes.push({ from: fogPointer, to, time: performance.now() });
+        if (fogStrokes.length > 240) fogStrokes.shift();
+        fogPointer = to;
+        if (!glassFrame) glassFrame = requestAnimationFrame(drawWeatherGlass);
+      }, { passive: true });
+      for (const eventName of ['pointerup', 'pointercancel', 'blur']) {
+        window.addEventListener(eventName, () => { fogPointer = null; });
+      }
+      window.addEventListener('resize', syncWeatherGlass);
+      stillWeather.addEventListener('change', syncWeatherGlass);
+
       function clearWeatherEffects() {
         delete document.body.dataset.weather;
         delete document.body.dataset.weatherDay;
         delete document.body.dataset.weatherTemp;
+        syncWeatherGlass();
       }
 
       async function updateWeather() {
@@ -3234,6 +3346,7 @@
           document.body.dataset.weatherTemp = !Number.isFinite(temperature_2m) ? 'mild' :
             temperature_2m >= 32 ? 'hot' : temperature_2m <= 3 ? 'cold' : 'mild';
           weatherReceivedAt = Date.now();
+          syncWeatherGlass();
         } catch {
           // Weather is optional. Keep the latest effect until its one-hour expiry.
         } finally {
@@ -3346,6 +3459,7 @@
         renderRoute(now);
         refreshRoute(now);
         updateWeather();
+        syncWeatherGlass();
       }
 
       routeButton.addEventListener('click', () => routePanel.showModal());
