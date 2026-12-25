@@ -57,6 +57,14 @@ const server = createServer(async (request, response) => {
   if (requestTimes.length >= requestsPerMinute) return send(response, 429, { error: 'Too many route lookups' });
   requestTimes.push(now);
 
+  const coordinates = /^(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)$/.exec(destination.trim());
+  const waypoint = coordinates ? {
+    location: { latLng: { latitude: Number(coordinates[1]), longitude: Number(coordinates[2]) } }
+  } : { address: destination.trim() };
+  if (coordinates && (Math.abs(waypoint.location.latLng.latitude) > 90 ||
+      Math.abs(waypoint.location.latLng.longitude) > 180)) {
+    return send(response, 400, { error: 'Invalid destination coordinates' });
+  }
   try {
     const result = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
       method: 'POST',
@@ -67,7 +75,7 @@ const server = createServer(async (request, response) => {
       },
       body: JSON.stringify({
         origin: { location: { latLng: { latitude, longitude } } },
-        destination: { address: destination.trim() },
+        destination: waypoint,
         travelMode: 'DRIVE',
         routingPreference: 'TRAFFIC_AWARE'
       }),

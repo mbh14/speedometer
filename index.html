@@ -1776,6 +1776,9 @@
     <form id="routeForm">
       <label for="routeDestination">Destination</label>
       <input id="routeDestination" type="text" maxlength="200" required placeholder="Address or place" />
+      <label id="savedStopLabel" hidden>Usual stops
+        <select id="savedStop"><option value="">Choose a saved stop</option></select>
+      </label>
       <p id="routeStatus" class="gps-meta" role="status"></p>
       <span class="route-attribution" id="routeAttribution" hidden translate="no">Google Maps</span>
       <div class="route-actions">
@@ -3231,6 +3234,22 @@
       const routeEndpoint = document.querySelector('meta[name="speedometer-routes-endpoint"]')?.content;
       const routePanel = el('routePanel');
       const routeInput = el('routeDestination');
+      const savedStop = el('savedStop');
+      const savedStops = JSON.parse(el('savedStops')?.textContent || '[]');
+      if (savedStops.length) {
+        el('savedStopLabel').hidden = false;
+        for (const [index, stop] of savedStops.entries()) savedStop.add(new Option(stop.name, String(index)));
+      }
+      savedStop.addEventListener('change', () => {
+        const stop = savedStops[savedStop.value];
+        if (stop) routeInput.value = stop.name;
+      });
+      routeInput.addEventListener('input', () => { savedStop.value = ''; });
+      function selectedDestination() {
+        const name = routeInput.value.trim();
+        const stop = savedStops[savedStop.value];
+        return { name, query: stop?.name === name ? stop.coordinates : name };
+      }
       const routeButton = el('routeButton');
       const routeRefreshMs = 60000;
       const clockOptions = { hour: 'numeric', minute: '2-digit' };
@@ -3634,7 +3653,7 @@
           const response = await fetch(routeEndpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ latitude, longitude, destination: route.destination }),
+            body: JSON.stringify({ latitude, longitude, destination: route.query }),
             signal: controller.signal
           });
           if (!response.ok) throw new Error('Route request failed');
@@ -3692,10 +3711,10 @@
       el('routeForm').addEventListener('submit', event => {
         event.preventDefault();
         if (!routeEndpoint) return;
-        const destination = routeInput.value.trim();
+        const { name: destination, query } = selectedDestination();
         if (!destination) return;
         clearRoute();
-        activeRoute = { destination, requestedAt: -Infinity };
+        activeRoute = { destination, query, requestedAt: -Infinity };
         routePanel.close();
         if (watchId === null) startGPS();
         renderRoute();
@@ -3703,7 +3722,7 @@
       });
       window.showMapsLaunchError = () => showToast('Could not open Google Maps.');
       el('navigateBtn').addEventListener('click', () => {
-        const destination = routeInput.value.trim();
+        const { query: destination } = selectedDestination();
         if (!destination) {
           routeInput.focus();
           return;

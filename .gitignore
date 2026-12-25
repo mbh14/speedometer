@@ -41,6 +41,8 @@ yarn-error.*
 /android
 
 .env
+saved-stops.local.json
+index.local.html
 *.apk
 *.aab
 credentials.json

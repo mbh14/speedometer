@@ -1,7 +1,12 @@
 const fs = require('node:fs');
 
 module.exports = function dashboardSource() {
-  const html = fs.readFileSync('dashboard.html', 'utf8');
+  let html = fs.readFileSync('dashboard.html', 'utf8');
+  if (process.env.SPEEDOMETER_INCLUDE_SAVED_STOPS === '1') {
+    const stops = JSON.parse(fs.readFileSync('saved-stops.local.json', 'utf8'));
+    const json = JSON.stringify(stops).replaceAll('<', '\\u003c');
+    html = html.replace('</head>', () => '<script id="savedStops" type="application/json">' + json + '</script>\n</head>');
+  }
   const configured = process.env.SPEEDOMETER_ROUTES_ENDPOINT;
   if (!configured) return html;
   const endpoint = new URL(configured);
