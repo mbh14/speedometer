@@ -1351,7 +1351,8 @@
       --camera-surface-top: #332820;
       --camera-surface-bottom: #0c0907;
     }
-    body.camera-mode :is(.status-pill, .menu-btn, .drive-instrument, .bearing-readout, .trip-controls) {
+    body.camera-mode :is(.status-pill, .menu-btn, .drive-instrument, .bearing-readout, .trip-controls),
+    body.camera-mode #cameraOffBtn {
       background: linear-gradient(155deg,
         color-mix(in srgb, var(--camera-surface-top) var(--camera-surface-strength), transparent),
         color-mix(in srgb, var(--camera-surface-bottom) var(--camera-surface-strength), transparent));
