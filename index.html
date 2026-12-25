@@ -200,7 +200,8 @@
 
     .instrument-layout {
       display: grid;
-      grid-template-rows: auto minmax(0, 1fr);
+      --eta-slot-height: 84px;
+      grid-template-rows: var(--eta-slot-height) minmax(0, 1fr) var(--eta-slot-height);
       align-items: start;
       gap: 12px;
       min-height: 0;
@@ -208,18 +209,15 @@
     }
     .gauge-slot {
       display: grid;
-      place-items: start center;
+      grid-area: 2 / 1;
+      place-items: center;
       align-self: stretch;
       min-width: 0;
       min-height: 0;
       container-type: size;
     }
-    .instrument-layout[data-panel="below"] { grid-template-rows: minmax(0, 1fr) auto; }
-    .instrument-layout[data-panel="below"] .drive-tools { grid-row: 2; }
-    .instrument-layout[data-panel="below"] .gauge-slot { grid-row: 1; place-items: end center; }
-    .instrument-layout[data-panel="hidden"] { grid-template-rows: minmax(0, 1fr); padding-top: 0; }
+    .instrument-layout[data-panel="below"] .drive-tools { grid-row: 3; }
     .instrument-layout[data-panel="hidden"] .drive-tools { display: none; }
-    .instrument-layout[data-panel="hidden"] .gauge-slot { place-items: center; }
 
     /* SINGLE STRICTLY SQUARE DIAL CONTAINER — guarantees a mathematically perfect circle */
     .dial-shell {
@@ -843,12 +841,13 @@
     #tripPanel, #tutorialPanel, #routePanel { margin:auto; width:min(360px, calc(100vw - 28px)); max-height:85dvh; padding:14px; border:1px solid #475569; border-radius:14px; background:#101827; color:#f1f5f9; }
     #tripPanel::backdrop, #tutorialPanel::backdrop, #routePanel::backdrop { background:#020617bb; }
     .drive-tools {
+      grid-area: 1 / 1;
       display: grid;
       grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
       gap: 4px;
       justify-self: center;
       width: min(292px, 100%);
-      height: 84px;
+      height: var(--eta-slot-height);
       grid-template-rows: minmax(0, 1fr);
       padding: 4px;
       border: 1px solid #60718a;
@@ -927,10 +926,30 @@
       #gpsDashboardAction { padding: 0; border: 0; font-size: 10px; }
     }
     @media (orientation: landscape) {
-      .instrument-layout {
-        padding-top: 0;
+      .stage {
+        grid-template-rows: minmax(0, 1fr);
+        padding-top: max(var(--edge-gap), env(safe-area-inset-top));
       }
-      .gauge-slot { place-items: center; }
+      .instrument-layout {
+        --eta-slot-height: 64px;
+        justify-self: center;
+        width: min(100%, max(184px, calc(100% - 300px)));
+        padding-top: 0;
+        gap: 6px;
+      }
+      .drive-instrument { padding: 2px 6px; gap: 1px; }
+      .drive-instrument-value, #driveClock { font-size: 16px; }
+      #routeBadgeDetails { font-size: 10px; }
+      .instrument-footer {
+        position: absolute;
+        left: max(var(--edge-gap), env(safe-area-inset-left));
+        right: max(var(--edge-gap), env(safe-area-inset-right));
+        bottom: max(var(--edge-gap), env(safe-area-inset-bottom));
+        width: auto;
+        justify-content: space-between;
+        pointer-events: none;
+      }
+      .trip-controls { pointer-events: auto; }
     }
     #needleGroup { transition: filter .65s ease-out; }
     #needleLeft stop, #needleRight stop { transition: stop-color .65s ease-out; }
