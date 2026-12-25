@@ -1284,7 +1284,7 @@
       width: 100%;
       height: 100%;
       object-fit: cover;
-      opacity: var(--camera-dial-opacity, .34);
+      opacity: var(--camera-background-opacity, 1);
       pointer-events: none;
     }
     .drawer .display-settings {
@@ -1878,8 +1878,12 @@
       <p id="cameraStatus" class="gps-meta" role="status"></p>
       <div id="liveViewSliders" class="lighting-controls" hidden>
         <div class="live-view-slider">
-          <label for="cameraTransparency">Live View transparency <output id="cameraTransparencyValue" for="cameraTransparency">66%</output></label>
+          <label for="cameraTransparency">Dial transparency <output id="cameraTransparencyValue" for="cameraTransparency">66%</output></label>
           <input id="cameraTransparency" type="range" min="0" max="100" step="1" value="66" />
+        </div>
+        <div class="live-view-slider">
+          <label for="cameraBackgroundTransparency">Background transparency <output id="cameraBackgroundTransparencyValue" for="cameraBackgroundTransparency">0%</output></label>
+          <input id="cameraBackgroundTransparency" type="range" min="0" max="100" step="1" value="0" />
         </div>
       </div>
       <div class="lighting-controls">
@@ -2169,6 +2173,7 @@
         ledColor: "#ffad42",
         dayLedColor: "#b7f5ff",
         cameraTransparency: 66,
+        cameraBackgroundTransparency: 0,
         distanceUnit: "km",
         showDecimal: true,
         clockFormat: 'system',
@@ -2212,6 +2217,7 @@
           if (typeof saved.ledColor === 'string' && /^#[0-9a-f]{6}$/i.test(saved.ledColor)) state.ledColor = saved.ledColor;
           if (typeof saved.dayLedColor === 'string' && /^#[0-9a-f]{6}$/i.test(saved.dayLedColor)) state.dayLedColor = saved.dayLedColor.toLowerCase();
           if (Number.isFinite(saved.cameraTransparency)) state.cameraTransparency = Math.max(0, Math.min(100, Math.round(saved.cameraTransparency)));
+          if (Number.isFinite(saved.cameraBackgroundTransparency)) state.cameraBackgroundTransparency = Math.max(0, Math.min(100, Math.round(saved.cameraBackgroundTransparency)));
           if (saved.distanceUnit === 'km' || saved.distanceUnit === 'mi') state.distanceUnit = saved.distanceUnit;
           if (saved.distanceUnit === 'm') state.distanceUnit = 'mi';
           if (tripKeys.includes(saved.activeTrip)) state.activeTrip = saved.activeTrip;
@@ -2995,6 +3001,7 @@
         root.setProperty('--day-led', state.dayLedColor);
         root.setProperty('--day-glow', customDay ? state.dayLedColor : '#38bdf8');
         root.setProperty('--camera-dial-opacity', String((100 - state.cameraTransparency) / 100));
+        root.setProperty('--camera-background-opacity', String((100 - state.cameraBackgroundTransparency) / 100));
         root.setProperty('--display-brightness', String(state.brightness / 100));
         for (const [key, property] of Object.entries(readoutControls)) {
           root.setProperty(property, String(state[key] / 100));
@@ -3007,6 +3014,8 @@
         el('brightnessValue').textContent = state.brightness + '%';
         el('cameraTransparency').value = state.cameraTransparency;
         el('cameraTransparencyValue').textContent = state.cameraTransparency + '%';
+        el('cameraBackgroundTransparency').value = state.cameraBackgroundTransparency;
+        el('cameraBackgroundTransparencyValue').textContent = state.cameraBackgroundTransparency + '%';
         el('dayLedColorInput').value = state.dayLedColor;
         el('ledColorInput').value = state.ledColor;
         document.querySelectorAll('[data-led]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.led === state.ledColor.toLowerCase())));
@@ -4065,6 +4074,7 @@
       }
       el('brightnessSlider').addEventListener('input', event => { state.brightness = Number(event.target.value); saveState(); applyLighting(); });
       el('cameraTransparency').addEventListener('input', event => { state.cameraTransparency = Number(event.target.value); saveState(); applyLighting(); });
+      el('cameraBackgroundTransparency').addEventListener('input', event => { state.cameraBackgroundTransparency = Number(event.target.value); saveState(); applyLighting(); });
       el('dayLedColorInput').addEventListener('input', event => { state.dayLedColor = event.target.value; saveState(); applyLighting(); });
       el('ledColorInput').addEventListener('input', event => { state.ledColor = event.target.value; saveState(); applyLighting(); });
       document.querySelectorAll('[data-led]').forEach(button => button.addEventListener('click', () => { state.ledColor = button.dataset.led; saveState(); applyLighting(); }));
