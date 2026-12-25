@@ -1494,11 +1494,60 @@
     @media (max-height: 440px) and (orientation: landscape) {
       .drawer { width: min(326px, 51vw); }
     }
+    .weather-scene {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      overflow: hidden;
+      pointer-events: none;
+      background: var(--weather-sky, transparent);
+    }
+    .weather-scene::before, .weather-scene::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+    body[data-weather-day="day"] .weather-scene { --weather-sky: linear-gradient(#4788be50, transparent 68%); }
+    body[data-weather-day="night"] .weather-scene {
+      --weather-sky: radial-gradient(circle at 79% 14%, #c9e3ff60 0 1.2%, #5688b131 2%, transparent 25%), linear-gradient(#101834aa, transparent 72%);
+    }
+    body[data-weather="clear"][data-weather-day="day"] .weather-scene::before {
+      background: radial-gradient(ellipse at 78% 8%, #fff0ae92, #ffc46b47 9%, transparent 37%);
+    }
+    body[data-weather="cloud"] .weather-scene::before {
+      background: radial-gradient(ellipse at 22% 15%, #a5b9cb53, transparent 43%), radial-gradient(ellipse at 82% 5%, #7285996b, transparent 53%);
+    }
+    body[data-weather="fog"] .weather-scene::before {
+      background: radial-gradient(ellipse at 6% 50%, #b9ced662, transparent 55%), radial-gradient(ellipse at 96% 73%, #aebcc663, transparent 53%);
+    }
+    body[data-weather="haze"] .weather-scene::before {
+      background: radial-gradient(ellipse at 25% 12%, #e5af7963, transparent 62%), linear-gradient(#a985552e, transparent 75%);
+    }
+    body:is([data-weather="rain"], [data-weather="storm"]) .weather-scene::before {
+      background: linear-gradient(#50769b61, transparent 84%);
+    }
+    body:is([data-weather="rain"], [data-weather="storm"]) .weather-scene::after {
+      background: repeating-linear-gradient(112deg, transparent 0 24px, #8ac8ee37 25px, transparent 26px 42px);
+      mask-image: linear-gradient(90deg, #000, transparent 32%, transparent 68%, #000);
+    }
+    body[data-weather="storm"] .weather-scene::before {
+      background: radial-gradient(ellipse at 75% 8%, #b7b5fb6b, transparent 29%), linear-gradient(155deg, #302b5e9e, transparent 78%);
+    }
+    body[data-weather="snow"] .weather-scene::before {
+      background: radial-gradient(circle at 10px 12px, #f3f9ff9c 1px, transparent 2px) 0 0 / 37px 47px,
+        radial-gradient(circle at 24px 21px, #d5ecff82 1px, transparent 2px) 0 0 / 53px 61px,
+        linear-gradient(#7aafd760, transparent 80%);
+      mask-image: linear-gradient(90deg, #000, #0003 38%, #0003 62%, #000);
+    }
+    body[data-weather-temp="hot"] .weather-scene { box-shadow: inset 0 -18vh 22vh -17vh #f48a3b9e; }
+    body[data-weather-temp="cold"] .weather-scene { box-shadow: inset 0 -18vh 22vh -17vh #7cc8ff9e; }
+    body.camera-mode .weather-scene { display: none; }
   </style>
 <meta name="speedometer-google-client-id" content="393052325211-mmgt361eaj63q739g9cfebrfb4b5985i.apps.googleusercontent.com" />
 </head>
 <body class="gps-unavailable">
   <video id="cameraPreview" playsinline muted autoplay hidden aria-hidden="true"></video>
+  <div class="weather-scene" aria-hidden="true"></div>
   <div class="binnacle-hood" aria-hidden="true"></div>
 
   <button class="status-pill" id="statusPill" type="button" aria-label="Start GPS" aria-describedby="statusText gpsSignalDescription">
@@ -1921,6 +1970,8 @@
       <span id="wakeStatus" role="status" class="settings-sr-only">Off</span>
       <button class="action-btn" id="decimalToggleBtn" type="button" aria-pressed="true">Speed decimals: ON</button>
       <button class="action-btn" id="clockFormatBtn" type="button">Clock: System</button>
+      <label><input id="weatherEffects" type="checkbox" /> Weather effects</label>
+      <small class="gps-meta">Uses approximate GPS location when tracking is on. <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></small>
       <label for="timeEtaPlacement">Time and ETA panel</label>
       <select id="timeEtaPlacement">
         <option value="hidden">Hidden</option>
@@ -2174,7 +2225,8 @@
         distanceUnit: "km",
         showDecimal: true,
         clockFormat: 'system',
-        timeEtaPlacement: 'above'
+        timeEtaPlacement: 'above',
+        weatherEffects: false
       };
 
       const readoutControls = {
@@ -2191,6 +2243,7 @@
           if (typeof saved.showDecimal === 'boolean') state.showDecimal = saved.showDecimal;
           if (['system', '12', '24'].includes(saved.clockFormat)) state.clockFormat = saved.clockFormat;
           if (['hidden', 'above', 'below'].includes(saved.timeEtaPlacement)) state.timeEtaPlacement = saved.timeEtaPlacement;
+          if (typeof saved.weatherEffects === 'boolean') state.weatherEffects = saved.weatherEffects;
           if (Number.isInteger(saved.accelerationMin) && saved.accelerationMin >= -20 && saved.accelerationMin <= -1) state.accelerationMin = saved.accelerationMin;
           if (Number.isInteger(saved.accelerationMax) && saved.accelerationMax >= 1 && saved.accelerationMax <= 20) state.accelerationMax = saved.accelerationMax;
           if (Number.isFinite(saved.distanceFactor) && saved.distanceFactor >= 0.5 && saved.distanceFactor <= 2) state.distanceFactor = saved.distanceFactor;
@@ -2982,6 +3035,7 @@
         syncScaleOptions(); syncFloatingPreview(); saveState(); render();
       }
       function applyLighting() {
+        el('weatherEffects').checked = state.weatherEffects;
         el('instrumentLayout').dataset.panel = state.timeEtaPlacement;
         el('timeEtaPlacement').value = state.timeEtaPlacement;
         const night = state.theme === 'night';
@@ -3141,6 +3195,64 @@
       const clockLabels = { system: 'System', 12: '12-hour', 24: '24-hour' };
       let lastRouteFix = null;
       let activeRoute = null;
+      let weatherRequest = null;
+      let weatherCheckedAt = -Infinity;
+      let weatherReceivedAt = -Infinity;
+
+      function clearWeatherEffects() {
+        delete document.body.dataset.weather;
+        delete document.body.dataset.weatherDay;
+        delete document.body.dataset.weatherTemp;
+      }
+
+      async function updateWeather() {
+        const now = Date.now();
+        if (!state.weatherEffects) return;
+        if (now - weatherReceivedAt >= 60 * 60 * 1000) clearWeatherEffects();
+        if (document.hidden || weatherRequest || !routeFixIsFresh(now) || now - weatherCheckedAt < 15 * 60 * 1000) return;
+        const request = new AbortController();
+        weatherRequest = request;
+        weatherCheckedAt = now;
+        const timeout = setTimeout(() => request.abort(), 10000);
+        const { latitude, longitude } = lastRouteFix;
+        const query = new URLSearchParams({
+          latitude: latitude.toFixed(2), longitude: longitude.toFixed(2),
+          current: 'weather_code,is_day,temperature_2m,visibility,relative_humidity_2m'
+        });
+        try {
+          const response = await fetch('https://api.open-meteo.com/v1/forecast?' + query, { signal: request.signal });
+          if (!response.ok) return;
+          const { current } = await response.json();
+          if (!state.weatherEffects || request.signal.aborted || !Number.isFinite(current?.weather_code)) return;
+          const { weather_code: code, is_day, temperature_2m, visibility, relative_humidity_2m } = current;
+          const scene = code >= 95 ? 'storm' : [71, 73, 75, 77, 85, 86].includes(code) ? 'snow' :
+            code >= 51 ? 'rain' : code === 45 || code === 48 ? 'fog' :
+            Number.isFinite(visibility) && visibility < 5000 && relative_humidity_2m < 90 ? 'haze' :
+            code >= 2 ? 'cloud' : 'clear';
+          document.body.dataset.weather = scene;
+          document.body.dataset.weatherDay = is_day === 1 ? 'day' : 'night';
+          document.body.dataset.weatherTemp = !Number.isFinite(temperature_2m) ? 'mild' :
+            temperature_2m >= 32 ? 'hot' : temperature_2m <= 3 ? 'cold' : 'mild';
+          weatherReceivedAt = Date.now();
+        } catch {
+          // Weather is optional. Keep the latest effect until its one-hour expiry.
+        } finally {
+          clearTimeout(timeout);
+          weatherRequest = null;
+        }
+      }
+
+      el('weatherEffects').addEventListener('change', event => {
+        state.weatherEffects = event.target.checked;
+        saveState();
+        if (state.weatherEffects) {
+          weatherCheckedAt = -Infinity;
+          updateWeather();
+        } else {
+          weatherRequest?.abort();
+          clearWeatherEffects();
+        }
+      });
 
       function routeFixIsFresh(now) {
         return lastRouteFix && now - lastRouteFix.timestamp < GPS_FIX_TIMEOUT_MS;
@@ -3233,6 +3345,7 @@
         }
         renderRoute(now);
         refreshRoute(now);
+        updateWeather();
       }
 
       routeButton.addEventListener('click', () => routePanel.showModal());
