@@ -23,7 +23,7 @@
   const settings = ['mode', 'odoMeters', 'tripMeters', 'activeTrip', 'accelerationMin', 'accelerationMax',
     'distanceFactor', 'speedOffset', 'speedPercent', 'speedCalibrationMode', 'scaleMode', 'theme', 'brightness', 'headingSize', 'headingHeight', 'speedSize', 'speedHeight', 'ledColor', 'dayLedColor', 'cameraTransparency', 'cameraBackgroundTransparency',
     'distanceUnit', 'showDecimal', 'guidedTutorialSeen', 'floatingLayout', 'floatingSize', 'floatingOpacity',
-    'floatingHeading', 'clockFormat', 'timeEtaPlacement', 'weatherEffects', 'weatherSounds', 'weatherFlash', 'digitalHeading', 'keepScreenAwake'];
+    'floatingHeading', 'clockFormat', 'timeEtaPlacement', 'weatherEffects', 'weatherSounds', 'weatherFlash', 'digitalHeading', 'keepScreenAwake', 'placeNamesEnabled', 'vehicleId', 'vehicleName'];
 
   function projectTrip(trip) {
     return Object.fromEntries(tripFields.filter(key => Number.isFinite(trip?.[key])).map(key => [key, trip[key]]));
@@ -44,6 +44,12 @@
       .filter(trip => trip && ['A', 'B', 'C', 'D'].includes(trip.key) &&
         Number.isFinite(trip.savedAt) && Number.isFinite(trip.meters))
       .slice(0, 500).map(trip => ({ ...projectTrip(trip), key: trip.key, savedAt: trip.savedAt }));
+    if (Array.isArray(value.otherVehicles)) {
+      picked.otherVehicles = value.otherVehicles.filter(vehicle => vehicle?.readings?.trips &&
+        typeof vehicle.name === 'string' && vehicle.name.length <= 40 &&
+        Number.isFinite(vehicle.readings.odoMeters) && vehicle.readings.odoMeters >= 0)
+        .map(vehicle => ({ name: vehicle.name, readings: projectState({ ...vehicle.readings, otherVehicles: undefined }) }));
+    }
     return picked;
   }
 

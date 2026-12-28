@@ -1,0 +1,10 @@
+{
+  "name": "speedometer-live-relay",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [{ "name": "LIVE_SESSIONS", "class_name": "SpeedometerSessions" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SpeedometerSessions"] }]
+}

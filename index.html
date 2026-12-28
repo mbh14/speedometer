@@ -200,7 +200,7 @@
 
     .instrument-layout {
       display: grid;
-      --eta-slot-height: 84px;
+      --eta-slot-height: 94px;
       --space-above-gauge: 6px;
       --space-below-gauge: 18px;
       grid-template-rows: var(--eta-slot-height) minmax(0, 1fr) var(--eta-slot-height);
@@ -835,15 +835,15 @@
     .settings-section > summary::marker { color: var(--led); }
     .settings-section[open] > summary { border-bottom: 1px solid #334155; }
     .settings-section-body { padding-top: 10px; }
-    #tripPanel, #tutorialPanel, #routePanel { margin:auto; width:min(360px, calc(100vw - 28px)); max-height:85dvh; padding:14px; border:1px solid #475569; border-radius:14px; background:#101827; color:#f1f5f9; }
-    #tripPanel::backdrop, #tutorialPanel::backdrop, #routePanel::backdrop { background:#020617bb; }
+    #tripPanel, #tutorialPanel, #routePanel, #sharingPanel, #videoPanel { margin:auto; width:min(360px, calc(100vw - 28px)); max-height:85dvh; padding:14px; border:1px solid #475569; border-radius:14px; background:#101827; color:#f1f5f9; }
+    #tripPanel::backdrop, #tutorialPanel::backdrop, #routePanel::backdrop, #sharingPanel::backdrop, #videoPanel::backdrop { background:#020617bb; }
     .drive-tools {
       grid-area: 1 / 1;
       display: grid;
-      grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+      grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
       gap: 4px;
       justify-self: center;
-      width: min(292px, 100%);
+      width: min(360px, 100%);
       height: var(--eta-slot-height);
       grid-template-rows: minmax(0, 1fr);
       padding: 4px;
@@ -893,7 +893,47 @@
       letter-spacing: -.025em;
       text-shadow: 0 0 9px var(--instrument-glow), 0 2px 2px #000;
     }
-    #driveClock { font-size: 21px; }
+    #driveClock {
+      font-size: clamp(15px, 5.2vw, 21px);
+      white-space: nowrap;
+      overflow-wrap: normal;
+    }
+    #menuBtn[data-broadcasting="true"]::after {
+      content: ""; position: absolute; top: 3px; right: 3px;
+      width: 9px; height: 9px; border-radius: 50%; background: #ff6969;
+    }
+    #sharingPanel { width: min(440px, calc(100% - 24px)); }
+    #sharingFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 8px; }
+    #sharingFields label { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+    #sharingJoin { display: flex; gap: 8px; margin-top: 14px; }
+    #sharingCodeInput { flex: 1; min-width: 0; text-transform: uppercase; }
+    #broadcastCode { font: 750 19px/1.2 system-ui, sans-serif; letter-spacing: .12em; user-select: all; }
+    #sharingValues { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 9px 14px; }
+    #sharingValues dt { color: #c2ccd9; }
+    #sharingValues dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+    #sharingPanel [hidden], #videoPanel [hidden] { display: none; }
+    #videoPanel { width: min(520px, calc(100vw - 24px)); }
+    #videoCapture { position: absolute; height: 1px; width: 1px; opacity: 0; pointer-events: none; }
+    #videoFrame, #videoPlayback { display: block; width: 100%; max-height: 43dvh; object-fit: contain; background: #090e15; border-radius: 10px; }
+    #videoFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 8px; }
+    #videoFields label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+    #videoPanel .video-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    #videoSavedFiles { width: 100%; }
+    .feature-menu-btn:not([hidden]) { display: flex; align-items: center; gap: 10px; text-align: left; }
+    .feature-menu-btn svg { flex: none; width: 20px; height: 20px; color: var(--led); }
+    #currentLocationLabel { margin-top: 1px; font-size: 9px; letter-spacing: .04em; white-space: nowrap; }
+    #currentLocationValue {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      max-width: 100%;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      color: #d5e1ee;
+      font: 650 11px/1.15 system-ui, sans-serif;
+    }
+    #currentLocationDetail { overflow-wrap: anywhere; margin: 0; }
+
     #routeButton { cursor: pointer; transition: box-shadow .14s ease; }
     #routeButton::after {
       content: '';
@@ -928,7 +968,7 @@
         padding-top: max(var(--edge-gap), env(safe-area-inset-top));
       }
       .instrument-layout {
-        --eta-slot-height: 64px;
+        --eta-slot-height: 76px;
         --space-above-gauge: 2px;
         --space-below-gauge: 10px;
         justify-self: center;
@@ -988,6 +1028,14 @@
     #tripPanelTitle { font: 750 20px/1.2 system-ui, sans-serif; }
     #tripElevation { margin: 0 0 10px; color: #c0cee1; font-size: 13px; }
     #tripPanelRows { display: grid; gap: 10px; }
+    #openTripsBtn[data-recording="true"]::before { content: "●"; color: #ff6969; margin-right: 5px; }
+    #gpsRouteTools { margin: 12px 0; }
+    #gpsRouteMap { display: block; width: 100%; height: auto; border-radius: 12px; background: #0d2028; }
+    #gpsRouteMap[hidden] { display: none; }
+    #gpsRouteTools .route-record-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+    #gpsRouteTools .route-record-actions button { flex: 1 1 auto; }
+    #gpsRouteList { width: 100%; }
+    #gpsRouteCredit { padding: 8px; background: transparent; color: inherit; text-decoration: underline; border: 0; }
     .trip-panel-row {
       --trip-accent: #87dcff;
       min-width: 0;
@@ -1435,7 +1483,7 @@
     .drawer .settings-pair button { padding-inline: 5px; }
     .drawer .settings-colors { margin: 0; }
     #androidOverlaySettings { display: grid; gap: 8px; }
-    #androidOverlaySettings[hidden], #overlayUnavailable[hidden], #floatingPreview [hidden] { display: none; }
+    #vehicleProfiles[hidden], #androidOverlaySettings[hidden], #overlayUnavailable[hidden], #floatingPreview [hidden] { display: none; }
     .floating-layouts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; border: 0; }
     .floating-layouts legend { margin-bottom: 6px; color: #dce9f8; font-weight: 700; }
     .floating-layouts label { display: flex; min-height: 44px; gap: 6px; align-items: center; padding: 5px 7px; border: 1px solid #55708b; border-radius: 8px; cursor: pointer; font-size: 13px; }
@@ -1694,6 +1742,8 @@
 <meta name="speedometer-routes-endpoint" content="https://script.google.com/macros/s/AKfycby92rerK3Szc-DcB8Qp1Qlq_b4PP7tfSVoqhPjkGKOwcazbnse8194kXQxENnkf2WsB/exec" />
 <meta name="speedometer-google-client-id" content="393052325211-mmgt361eaj63q739g9cfebrfb4b5985i.apps.googleusercontent.com" />
 <meta name="speedometer-sheets-sync-endpoint" content="https://script.google.com/macros/s/AKfycbwi952bYX8LUQquXdKal6VNZaOEZyEaAjpkyau5oq-kks319KGegYMrfwtAfFvtubvj/exec" />
+<meta name="speedometer-live-relay" content="" />
+<script src="./browser-features.js?v=1"></script>
 </head>
 <body class="gps-unavailable">
   <video id="cameraPreview" playsinline muted autoplay hidden aria-hidden="true"></video>
@@ -1731,6 +1781,8 @@
         <div class="drive-instrument">
           <span class="drive-instrument-label" aria-hidden="true">Time</span>
           <time id="driveClock" class="drive-instrument-value" aria-label="Local time"></time>
+          <span class="drive-instrument-label" id="currentLocationLabel">Current location</span>
+          <span id="currentLocationValue" aria-labelledby="currentLocationLabel">GPS off</span>
         </div>
         <button id="routeButton" class="drive-instrument" data-state="idle" type="button" aria-haspopup="dialog" aria-controls="routePanel">
           <span class="drive-instrument-label">ETA</span>
@@ -1910,17 +1962,28 @@
       <strong id="routeTitle">Route ETA</strong>
       <button id="closeRouteBtn" class="close-btn" type="button" aria-label="Close navigation">&times;</button>
     </div>
+    <p class="gps-meta" id="currentLocationDetail">Current location · GPS off</p>
     <form id="routeForm">
       <label for="routeDestination">Destination</label>
       <input id="routeDestination" type="text" maxlength="200" required placeholder="Address or place" />
       <div id="routeAccess" hidden>
         <label for="routeAccessCode">ETA access code</label>
         <input id="routeAccessCode" type="password" autocomplete="off" spellcheck="false" maxlength="256" />
+        <label><input id="rememberEtaCode" type="checkbox" /> Remember this ETA code on this browser</label>
+        <button id="forgetEtaCode" class="action-btn" type="button" hidden>Forget saved ETA code</button>
       </div>
       <label id="savedStopLabel" hidden>Usual stops
         <select id="savedStop"><option value="">Choose a saved stop</option></select>
       </label>
       <p id="routeWebDisclosure" class="gps-meta" hidden><a href="./eta-policy.html" target="_blank" rel="noopener">ETA terms and privacy</a></p>
+      <details>
+        <summary>Private stops and location options</summary>
+        <label for="importPrivateStops">Import saved stops (JSON)</label>
+        <input id="importPrivateStops" type="file" accept=".json,application/json" />
+        <button id="forgetSavedStops" class="action-btn" type="button" hidden>Remove imported stops</button>
+        <label><input id="enablePlaceNames" type="checkbox" /> Look up current place names with BigDataCloud</label>
+        <p class="gps-meta">Lookups send your current coordinates to BigDataCloud. Saved stops and the ETA code stay in this browser.</p>
+      </details>
       <p id="routeStatus" class="gps-meta" role="status"></p>
       <span class="route-attribution" id="routeAttribution" hidden translate="no">Google Maps</span>
       <div class="route-actions">
@@ -1931,12 +1994,84 @@
     </form>
   </dialog>
 
+  <dialog id="videoPanel" aria-labelledby="videoTitle">
+    <div class="drawer-header">
+      <strong id="videoTitle">Video recording</strong>
+      <button id="closeVideoPanel" class="close-btn" type="button" aria-label="Close video recording">&times;</button>
+    </div>
+    <p id="videoStatus" class="gps-meta" role="status"></p>
+    <video id="videoCapture" autoplay playsinline muted aria-hidden="true"></video>
+    <canvas id="videoFrame" aria-label="Recording preview" hidden></canvas>
+    <fieldset id="videoFields"><legend>Readings on video</legend></fieldset>
+    <div class="video-actions">
+      <button id="recordVideo" class="action-btn primary" type="button">Start recording</button>
+    </div>
+    <details id="videoLibrary">
+      <summary>Saved videos</summary>
+      <div class="trip-detail-body">
+        <label for="videoSavedFiles">Recording</label>
+        <select id="videoSavedFiles" class="text-input"></select>
+        <video id="videoPlayback" playsinline controls hidden></video>
+        <div class="video-actions">
+          <button id="playSavedVideo" class="action-btn" type="button" disabled>Preview</button>
+          <button id="shareSavedVideo" class="action-btn" type="button" disabled>Share video</button>
+        </div>
+      </div>
+    </details>
+  </dialog>
+
+  <dialog id="sharingPanel" aria-labelledby="sharingTitle">
+    <div class="drawer-header">
+      <strong id="sharingTitle">Live sharing</strong>
+      <button id="closeSharing" class="close-btn" type="button" aria-label="Close live sharing">&times;</button>
+    </div>
+    <p id="sharingNetwork" class="gps-meta"></p>
+    <p id="sharingStatus" class="gps-meta" role="status"></p>
+    <div id="sharingSetup">
+      <fieldset id="sharingFields"><legend>Readings to broadcast</legend></fieldset>
+      <button id="startSharing" class="action-btn primary" type="button">Start broadcast</button>
+      <form id="sharingJoin">
+        <input id="sharingCodeInput" class="text-input" aria-label="Pairing code" placeholder="Pairing code" maxlength="16" autocapitalize="characters" spellcheck="false" required />
+        <button class="save-btn" type="submit">Join</button>
+      </form>
+    </div>
+    <div id="sharingBroadcast" hidden>
+      <p class="gps-meta">Enter this code on the receiving device.</p>
+      <p id="broadcastCode"></p>
+      <button id="stopSharing" class="action-btn" type="button">Stop broadcast</button>
+    </div>
+    <div id="sharingViewer" hidden>
+      <dl id="sharingValues"></dl>
+      <button id="leaveSharing" class="action-btn" type="button">Leave session</button>
+    </div>
+  </dialog>
+
   <dialog id="tripPanel" aria-labelledby="tripPanelTitle">
     <div class="drawer-header">
       <strong id="tripPanelTitle">Trip meters</strong>
       <button id="closeTripsBtn" class="close-btn" type="button" aria-label="Close trips">&times;</button>
     </div>
     <p id="tripElevation" class="gps-meta"></p>
+    <section id="gpsRouteTools" aria-label="GPS route recording" hidden>
+      <div class="route-record-actions">
+        <button class="action-btn primary" id="gpsRouteToggle" type="button" disabled>Start route recording</button>
+      </div>
+      <p class="gps-meta" id="gpsRouteStatus" role="status"></p>
+      <details id="gpsRouteHistory">
+        <summary>Saved GPS routes</summary>
+        <div class="trip-detail-body">
+          <label for="gpsRouteList" id="gpsRouteVehicle"></label>
+          <select class="text-input" id="gpsRouteList"></select>
+          <p class="gps-meta" id="gpsRouteTrackMessage" role="status"></p>
+          <svg id="gpsRouteMap" viewBox="0 0 384 256" role="img" aria-label="Recorded GPS route" hidden></svg>
+          <div class="route-record-actions">
+            <button class="action-btn" id="gpsRouteStreetMap" type="button" hidden>Show street map</button>
+            <button class="action-btn" id="gpsRouteShare" type="button" disabled>Share GPX</button>
+          </div>
+          <button id="gpsRouteCredit" type="button" hidden>© OpenStreetMap contributors</button>
+        </div>
+      </details>
+    </section>
     <div id="tripPanelRows"></div>
     <details id="tripHistory">
       <summary>Saved trip history</summary>
@@ -2179,6 +2314,18 @@
     <details class="control-card settings-section" name="dashboard-settings" style="--section-accent:#7ad3af">
       <summary><span class="setting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19c-2 0-3-1.2-3-2.7S3 13.5 5 13.5h12a3 3 0 0 0 0-6h-6"/><circle cx="7" cy="7.5" r="2.5"/><circle cx="8" cy="19" r="2.5"/></svg></span><span class="setting-caption"><strong>Trips &amp; mileage</strong><small>Trip reset, distance &amp; units</small></span></summary>
       <div class="settings-section-body">
+      <div id="vehicleProfiles" class="lighting-controls" hidden>
+        <label for="vehicleProfileSelect">Vehicle profile</label>
+        <select class="text-input" id="vehicleProfileSelect"></select>
+        <form id="vehicleProfileForm" class="lighting-controls">
+          <input class="text-input" id="vehicleProfileName" aria-label="Vehicle name" placeholder="Vehicle name" maxlength="40" required />
+          <div class="calibrate-row">
+            <button class="save-btn" type="submit">Add vehicle</button>
+            <button class="action-btn" id="renameVehicleProfile" type="button">Rename current</button>
+          </div>
+        </form>
+        <p class="gps-meta">Stop tracking before switching vehicles.</p>
+      </div>
       <button class="action-btn" id="resetTripBtn" type="button">Reset Trip Meter (0 m)</button>
       <div class="calibrate-row">
         <input class="text-input" id="calibrateInput" type="number" inputmode="decimal" min="0" step="0.1" aria-label="Set odometer (km)" placeholder="Set ODO (km)" />
@@ -2256,6 +2403,14 @@
       </div>
       </div>
     </details>
+    <button id="openVideoPanel" class="action-btn feature-menu-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg>
+      <span>Video recording</span>
+    </button>
+    <button id="openLiveSharing" class="action-btn feature-menu-btn" type="button" aria-haspopup="dialog" hidden>
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4 0a6 6 0 0 0 0-8.4M4.9 4.9a10 10 0 0 0 0 14.2m14.2 0a10 10 0 0 0 0-14.2"/></svg>
+      <span>Live sharing</span>
+    </button>
     <details class="control-card settings-section" id="sheetsBackup" name="dashboard-settings" style="--section-accent:#7ad3af" hidden>
       <summary><span class="setting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M4 14h16M11 9v11"/></svg></span><span class="setting-caption"><strong>Sheets sync</strong><small>Back up trips &amp; settings</small></span></summary>
       <div class="settings-section-body">
@@ -2391,13 +2546,30 @@
 
       const emptyTrip = () => ({ meters: 0, seconds: 0, statsMeters: 0, statsSeconds: 0, movingSeconds: 0, topSpeed: 0, highestElevation: null });
       const tripKeys = ['A', 'B', 'C', 'D'];
-      let state = {
-        mode: "vehicle",
+      const newVehicleId = () => {
+        const hex = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
+        return hex.replace(/^(........)(....)(....)(....)(............)$/, '$1-$2-$3-$4-$5');
+      };
+      const newVehicleReadings = () => ({
+        vehicleId: newVehicleId(),
         odoMeters: 0,
         tripMeters: 0,
         activeTrip: "A",
         tripHistory: [],
         trips: Object.fromEntries(tripKeys.map(key => [key, emptyTrip()])),
+        distanceFactor: 1,
+        speedOffset: 0,
+        speedPercent: 0,
+        speedCalibrationMode: "offset"
+      });
+      const vehicleReadingKeys = Object.keys(newVehicleReadings());
+      const vehicleReadings = () => Object.fromEntries(vehicleReadingKeys.map(key => [key, state[key]]));
+      let state = {
+        ...newVehicleReadings(),
+        vehicleId: "00000000-0000-0000-0000-000000000000",
+        vehicleName: "My Vehicle",
+        otherVehicles: [],
+        mode: "vehicle",
         accelerationMin: -5,
         accelerationMax: 5,
         guidedTutorialSeen: false,
@@ -2429,7 +2601,8 @@
         weatherSounds: false,
         weatherFlash: false,
         digitalHeading: false,
-        keepScreenAwake: false
+        keepScreenAwake: false,
+        placeNamesEnabled: false
       };
 
       const readoutControls = {
@@ -2449,6 +2622,14 @@
           if (typeof saved.weatherEffects === 'boolean') state.weatherEffects = saved.weatherEffects;
           if (typeof saved.weatherSounds === 'boolean') state.weatherSounds = saved.weatherSounds;
           if (typeof saved.weatherFlash === 'boolean') state.weatherFlash = saved.weatherFlash;
+          if (typeof saved.placeNamesEnabled === 'boolean') state.placeNamesEnabled = saved.placeNamesEnabled;
+          if (typeof saved.vehicleId === 'string' && /^[0-9a-f-]{36}$/.test(saved.vehicleId)) state.vehicleId = saved.vehicleId;
+          if (typeof saved.vehicleName === 'string' && saved.vehicleName.trim()) state.vehicleName = saved.vehicleName.slice(0,40);
+          if (Array.isArray(saved.otherVehicles)) state.otherVehicles = saved.otherVehicles
+            .filter(vehicle => typeof vehicle?.name === 'string' && vehicle.readings?.trips)
+            .map(vehicle => ({ name: vehicle.name.slice(0,40), readings: {
+              ...newVehicleReadings(), ...vehicle.readings
+            } }));
           if (typeof saved.keepScreenAwake === 'boolean') state.keepScreenAwake = saved.keepScreenAwake;
           if (typeof saved.digitalHeading === 'boolean') state.digitalHeading = saved.digitalHeading;
           if (Number.isInteger(saved.accelerationMin) && saved.accelerationMin >= -20 && saved.accelerationMin <= -1) state.accelerationMin = saved.accelerationMin;
@@ -2507,7 +2688,7 @@
 
       window.speedometerBackupState = () => JSON.parse(JSON.stringify(state));
 
-      window.speedometerCanApplySync = () => watchId === null && demoInterval === null;
+      window.speedometerCanApplySync = () => watchId === null && demoInterval === null && !routeRecorderActive && !routeRecorderBusy;
       window.speedometerApplySync = snapshot => {
         if (!window.speedometerCanApplySync()) return false;
         loadStoredState({...snapshot, guidedTutorialSeen: snapshot.guidedTutorialSeen ?? state.guidedTutorialSeen});
@@ -2522,6 +2703,7 @@
         updateDriveTools();
         syncWakePreference();
         saveState();
+        refreshWebVehicleSelector();
         return true;
       };
       function saveState() {
@@ -3419,14 +3601,66 @@
         /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(routeEndpoint || '');
       el('routeAccess').hidden = !ownerEta;
       el('routeWebDisclosure').hidden = !ownerEta;
+      const rememberEta = el('rememberEtaCode');
+      const forgetEta = el('forgetEtaCode');
+      const etaStorageKey = 'speedometer-owner-eta-code';
+      const stopsStorageKey = 'speedometer-owner-saved-stops';
+      const getPrivate = key => { try { return localStorage.getItem(key); } catch { return null; } };
+      const setPrivate = (key, value) => {
+        try {
+          if (value) localStorage.setItem(key, value); else localStorage.removeItem(key);
+          return true;
+        } catch (_) { return false; }
+      };
+      function loadEtaCode() {
+        routeAccessCode.value = ownerEta ? getPrivate(etaStorageKey) || '' : '';
+        rememberEta.checked = Boolean(routeAccessCode.value);
+        forgetEta.hidden = !routeAccessCode.value;
+      }
       routeAccessCode.required = ownerEta;
       routePanel.addEventListener('close', () => { routeAccessCode.value = ''; });
+      forgetEta.addEventListener('click', () => { setPrivate(etaStorageKey, ''); loadEtaCode(); });
       const savedStop = el('savedStop');
-      const savedStops = JSON.parse(el('savedStops')?.textContent || '[]');
-      if (savedStops.length) {
-        el('savedStopLabel').hidden = false;
+      let savedStops = [];
+      try { savedStops = JSON.parse(getPrivate(stopsStorageKey) || el('savedStops')?.textContent || '[]'); } catch (_) {}
+      function showSavedStops() {
+        savedStop.replaceChildren(new Option('Choose a saved stop', ''));
+        el('savedStopLabel').hidden = savedStops.length === 0;
+        el('forgetSavedStops').hidden = savedStops.length === 0;
         for (const [index, stop] of savedStops.entries()) savedStop.add(new Option(stop.name, String(index)));
       }
+      showSavedStops();
+      el('forgetSavedStops').addEventListener('click', () => {
+        setPrivate(stopsStorageKey, '');
+        savedStops = [];
+        showSavedStops();
+      });
+      el('importPrivateStops').addEventListener('change', async event => {
+        try {
+          const file = event.target.files[0];
+          if (!file) return;
+          if (file.size > 64000) throw Error('The stops file is too large.');
+          const records = JSON.parse(await file.text());
+          if (!Array.isArray(records) || records.length > 100 || records.some(stop =>
+            typeof stop?.name !== 'string' || !stop.name.trim() || stop.name.length > 200 ||
+            typeof stop.coordinates !== 'string' || !/^-?\d+(?:\.\d+)?,\s*-?\d+(?:\.\d+)?$/.test(stop.coordinates) ||
+            stop.coordinates.split(',').some((value,index) => Math.abs(Number(value)) > (index ? 180 : 90)))) {
+            throw Error('Expected saved stops with a name and latitude, longitude.');
+          }
+          const next = records.map(({name,coordinates}) => ({name,coordinates}));
+          if (!setPrivate(stopsStorageKey, JSON.stringify(next))) throw Error('This browser could not save the stops.');
+          savedStops = next;
+          showSavedStops();
+          showToast('Saved stops imported');
+        } catch (error) { showToast(error.message); }
+        finally { event.target.value = ''; }
+      });
+      el('enablePlaceNames').addEventListener('change', event => {
+        state.placeNamesEnabled = event.target.checked;
+        if (!state.placeNamesEnabled) { currentPlace = null; placeAttempt = null; }
+        saveState();
+        renderCurrentLocation();
+      });
       savedStop.addEventListener('change', () => {
         const stop = savedStops[savedStop.value];
         if (stop) routeInput.value = stop.name;
@@ -4603,6 +4837,45 @@
         return lastRouteFix && now - lastRouteFix.timestamp < GPS_FIX_TIMEOUT_MS;
       }
 
+      let currentPlace = null;
+      let placeAttempt = null;
+      let placeRequestId = 0;
+      const distanceFromFix = (a, b) => haversineMeters(a.latitude, a.longitude, b.latitude, b.longitude);
+
+      window.receiveCurrentPlace = (id, label) => {
+        if (id !== placeAttempt?.id || !placeAttempt.pending) return;
+        placeAttempt.pending = false;
+        placeAttempt.found = Boolean(label);
+        if (label && routeFixIsFresh(Date.now()) && distanceFromFix(lastRouteFix, placeAttempt) <= 350) {
+          currentPlace = { ...placeAttempt, label, resolvedAt: Date.now() };
+        }
+        renderCurrentLocation();
+      };
+
+      function renderCurrentLocation(now = Date.now()) {
+        const fix = routeFixIsFresh(now) ? lastRouteFix : null;
+        const freshPlace = fix && currentPlace && now - currentPlace.resolvedAt < 600000 &&
+          distanceFromFix(fix, currentPlace) <= 250;
+        const coordinates = fix ? fix.latitude.toFixed(4) + ', ' + fix.longitude.toFixed(4) : '';
+        const label = freshPlace ? currentPlace.label : coordinates ||
+          (watchId === null ? 'GPS off' : 'Waiting for GPS');
+        const value = el('currentLocationValue');
+        if (value.textContent !== label) value.textContent = label;
+        const detail = 'Current location · ' + label + (freshPlace ? ' (' + coordinates + ')' : '');
+        if (el('currentLocationDetail').textContent !== detail) el('currentLocationDetail').textContent = detail;
+        value.title = label;
+        if (!fix || !window.speedometerWebFeatures || !state.placeNamesEnabled || document.hidden ||
+            (state.timeEtaPlacement === 'hidden' && !el('routePanel').open)) return;
+
+        if (placeAttempt?.pending && now - placeAttempt.at < 15000) return;
+        const moved = !placeAttempt || distanceFromFix(fix, placeAttempt) >= 150;
+        const nextLookupIn = !placeAttempt ? 0 : moved ? 12000 : placeAttempt.found ? 600000 : 60000;
+        if (placeAttempt && now - placeAttempt.at < nextLookupIn) return;
+        placeAttempt = { ...fix, at: now, pending: true, found: false, id: ++placeRequestId };
+        const id = placeAttempt.id;
+        window.speedometerWebFeatures.place(fix).then(label => window.receiveCurrentPlace(id,label));
+      }
+
       function renderRoute(now = Date.now()) {
         const route = activeRoute;
         const estimate = route?.estimate;
@@ -4628,6 +4901,7 @@
             message = route.error || 'Calculating ETA…';
           }
         }
+        renderCurrentLocation(now);
         if (el('routeStatus').textContent !== message) el('routeStatus').textContent = message;
         if (el('routeButtonLabel').textContent !== buttonLabel) el('routeButtonLabel').textContent = buttonLabel;
         routeButton.dataset.state = estimate ? 'estimated' : route ? 'waiting' : 'idle';
@@ -4704,7 +4978,11 @@
         syncWeatherGlass();
       }
 
-      routeButton.addEventListener('click', () => routePanel.showModal());
+      routeButton.addEventListener('click', () => {
+        loadEtaCode();
+        el('enablePlaceNames').checked = state.placeNamesEnabled;
+        routePanel.showModal();
+      });
       el('clockFormatBtn').addEventListener('click', () => {
         state.clockFormat = { system: '12', 12: '24', 24: 'system' }[state.clockFormat];
         saveState();
@@ -4725,7 +5003,10 @@
         if (!destination) return;
         clearRoute();
         activeRoute = { destination, query, requestedAt: -Infinity };
-        if (ownerEta) activeRoute.accessCode = routeAccessCode.value;
+        if (ownerEta) {
+          activeRoute.accessCode = routeAccessCode.value.trim();
+          setPrivate(etaStorageKey, rememberEta.checked ? activeRoute.accessCode : '');
+        }
         routeAccessCode.value = '';
         routePanel.close();
         if (watchId === null) startGPS();
@@ -5568,6 +5849,815 @@
       el('dayLedColorInput').addEventListener('input', event => { state.dayLedColor = event.target.value; saveState(); applyLighting(); });
       el('ledColorInput').addEventListener('input', event => { state.ledColor = event.target.value; saveState(); applyLighting(); });
       document.querySelectorAll('[data-led]').forEach(button => button.addEventListener('click', () => { state.ledColor = button.dataset.led; saveState(); applyLighting(); }));
+      let routeRecorderActive = false;
+      let routeRecorderBusy = false;
+      let routeRecorderReady = !window.speedometerWebFeatures;
+      let refreshWebVehicleSelector = () => {};
+      if (window.speedometerWebFeatures) {
+        for (const vehicle of state.otherVehicles) {
+          if (!vehicle.readings.vehicleId) vehicle.readings.vehicleId = newVehicleId();
+        }
+        saveState();
+        initGpsRoutes();
+      }
+
+      if (window.speedometerWebFeatures) {
+        const vehicleSelect = el('vehicleProfileSelect');
+        const vehicleName = el('vehicleProfileName');
+        refreshWebVehicleSelector = () => {
+          vehicleSelect.replaceChildren(...[state.vehicleName, ...state.otherVehicles.map(vehicle => vehicle.name)]
+            .map(name => new Option(name, name)));
+        };
+        const switchVehicle = (name, readings) => {
+          state.otherVehicles.push({ name: state.vehicleName, readings: vehicleReadings() });
+          state.vehicleName = name;
+          Object.assign(state, readings);
+          stopGPS();
+          tripUndo = null;
+          for (const id of ['calibrateInput', 'knownDistanceInput', 'recordedDistanceInput']) el(id).value = '';
+          saveState();
+          refreshWebVehicleSelector();
+          el('calculatorGpsSpeed').value = '';
+          el('calculatorVehicleSpeed').value = '';
+          syncSpeedCalibration();
+          showDistanceFactor();
+          renderHistory();
+          render();
+        };
+        const trackingStopped = () => {
+          if (routeRecorderActive || routeRecorderBusy || !routeRecorderReady) {
+            showToast('Stop route recording before changing vehicles');
+            return false;
+          }
+          if (watchId === null && demoInterval === null) return true;
+          showToast('Stop GPS or demo before changing vehicles');
+          return false;
+        };
+        const getVehicleName = () => {
+          const name = vehicleName.value.trim();
+          if (!name) {
+            showToast('Enter a vehicle name');
+            vehicleName.focus();
+            return '';
+          }
+          if ([state.vehicleName, ...state.otherVehicles.map(vehicle => vehicle.name)]
+            .some(existing => existing.toLowerCase() === name.toLowerCase())) {
+            showToast('This vehicle name is already in use');
+            return '';
+          }
+          return name;
+        };
+        vehicleSelect.addEventListener('change', () => {
+          if (!trackingStopped()) {
+            vehicleSelect.value = state.vehicleName;
+            return;
+          }
+          const index = state.otherVehicles.findIndex(vehicle => vehicle.name === vehicleSelect.value);
+          if (index === -1) return;
+          const [vehicle] = state.otherVehicles.splice(index, 1);
+          switchVehicle(vehicle.name, vehicle.readings);
+        });
+        el('vehicleProfileForm').addEventListener('submit', event => {
+          event.preventDefault();
+          if (!trackingStopped()) return;
+          const name = getVehicleName();
+          if (!name) return;
+          switchVehicle(name, newVehicleReadings());
+          vehicleName.value = '';
+        });
+        el('renameVehicleProfile').addEventListener('click', () => {
+          const name = getVehicleName();
+          if (!name) return;
+          state.vehicleName = name;
+          saveState();
+          refreshWebVehicleSelector();
+          vehicleName.value = '';
+        });
+        refreshWebVehicleSelector();
+        el('vehicleProfiles').hidden = false;
+      }
+
+      function initGpsRoutes() {
+        const toggle = el('gpsRouteToggle');
+        const status = el('gpsRouteStatus');
+        const history = el('gpsRouteHistory');
+        const list = el('gpsRouteList');
+        const map = el('gpsRouteMap');
+        const streetMap = el('gpsRouteStreetMap');
+        const credit = el('gpsRouteCredit');
+        const share = el('gpsRouteShare');
+        const trackMessage = el('gpsRouteTrackMessage');
+        const panel = el('tripPanel');
+        let trackRequest = 0;
+        let listRequest = 0;
+        let checkingStatus = false;
+        let track = [];
+        let showTiles = false;
+
+        const request = (action, route) => window.speedometerWebFeatures.route(action, state.vehicleId, route);
+
+        const setTrack = points => {
+          track = points;
+          showTiles = false;
+          map.replaceChildren();
+          map.hidden = points.length === 0;
+          credit.hidden = true;
+          streetMap.hidden = map.hidden;
+          streetMap.textContent = 'Show street map';
+          share.disabled = map.hidden;
+          if (!map.hidden) drawGpsRoute(map, track, false);
+        };
+        const loadTrack = async () => {
+          const id = ++trackRequest;
+          const route = list.value;
+          setTrack([]);
+          if (!route) {
+            trackMessage.textContent = 'No saved routes for this vehicle.';
+            return;
+          }
+          trackMessage.textContent = 'Loading saved route…';
+          try {
+            const points = await request('track', route);
+            if (id !== trackRequest) return;
+            setTrack(points);
+            trackMessage.textContent = points.length
+              ? 'Green marks the start. Red marks the end. Gaps indicate missing GPS.'
+              : 'No reliable GPS points were recorded.';
+          } catch (error) {
+            if (id === trackRequest) trackMessage.textContent = error.message;
+          }
+        };
+        const loadRoutes = async () => {
+          if (!panel.open || !history.open) return;
+          const id = ++listRequest;
+          const selected = list.value;
+          trackRequest += 1;
+          list.replaceChildren();
+          setTrack([]);
+          el('gpsRouteVehicle').textContent = state.vehicleName + ' routes';
+          trackMessage.textContent = 'Loading saved routes…';
+          try {
+            const routes = await request('list');
+            if (id !== listRequest) return;
+            list.replaceChildren(...routes.map(route => new Option(new Date(route.started).toLocaleString(), route.id)));
+            if (routes.some(route => route.id === selected)) list.value = selected;
+            await loadTrack();
+          } catch (error) {
+            if (id === listRequest) trackMessage.textContent = error.message;
+          }
+        };
+        const updateStatus = async () => {
+          if (checkingStatus || routeRecorderBusy) return;
+          checkingStatus = true;
+          try {
+            const current = await request('status');
+            if (routeRecorderBusy) return;
+            const stopped = routeRecorderActive && !current.active;
+            routeRecorderActive = current.active;
+            routeRecorderReady = true;
+            el('openTripsBtn').dataset.recording = String(current.active);
+            toggle.textContent = current.active ? 'Stop route recording' : 'Start route recording';
+            status.textContent = current.error || (current.active
+              ? 'Recording for ' + state.vehicleName + ' · keep this page open'
+              : 'Ready to record for ' + state.vehicleName);
+            if (stopped) loadRoutes();
+          } catch (error) {
+            routeRecorderReady = false;
+            status.textContent = error.message;
+          } finally {
+            checkingStatus = false;
+            toggle.disabled = routeRecorderBusy || !routeRecorderReady;
+          }
+        };
+        toggle.addEventListener('click', async () => {
+          if (routeRecorderBusy || !routeRecorderReady) return;
+          routeRecorderBusy = true;
+          toggle.disabled = true;
+          let failure;
+          try {
+            if (routeRecorderActive) await request('stop');
+            else {
+              const result = await request('start');
+              routeRecorderActive = result.active;
+            }
+          } catch (error) {
+            failure = error.message;
+          } finally {
+            routeRecorderBusy = false;
+            await updateStatus();
+            if (failure) showToast(failure);
+          }
+        });
+        history.addEventListener('toggle', loadRoutes);
+        list.addEventListener('change', loadTrack);
+        el('openTripsBtn').addEventListener('click', () => {
+          updateStatus();
+          loadRoutes();
+        });
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) updateStatus();
+        });
+        share.addEventListener('click', async () => {
+          share.disabled = true;
+          try { await request('share', list.value); }
+          catch (error) { showToast(error.message); }
+          finally { share.disabled = track.length === 0; }
+        });
+        streetMap.addEventListener('click', () => {
+          showTiles = !showTiles;
+          drawGpsRoute(map, track, showTiles);
+          credit.hidden = !showTiles;
+          streetMap.textContent = showTiles ? 'Hide street map' : 'Show street map';
+        });
+        credit.addEventListener('click', () => request('mapCredit').catch(error => showToast(error.message)));
+        el('gpsRouteTools').hidden = false;
+        updateStatus();
+        setInterval(() => { if (!document.hidden) updateStatus(); }, 2000);
+      }
+
+      function drawGpsRoute(map, points, showTiles) {
+        const width = 384;
+        const height = 256;
+        const tileSize = 256;
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        let previousX = (points[0][1] + 180) / 360;
+        const projected = points.map(([lat, lon, , segment]) => {
+          const globeX = (lon + 180) / 360;
+          const x = globeX + Math.round(previousX - globeX);
+          previousX = x;
+          const radians = Math.max(-85.05112878, Math.min(85.05112878, lat)) * Math.PI / 180;
+          const y = (1 - Math.asinh(Math.tan(radians)) / Math.PI) / 2;
+          minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+          minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+          return [x, y, segment];
+        });
+        const ratio = Math.max((maxX - minX) * tileSize / (width - 36), (maxY - minY) * tileSize / (height - 36));
+        const zoom = Math.max(0, Math.min(17, Math.floor(-Math.log2(ratio))));
+        const world = 2 ** zoom;
+        const scale = world * tileSize;
+        const left = (minX + maxX) * scale / 2 - width / 2;
+        const top = (minY + maxY) * scale / 2 - height / 2;
+        const node = (tag, attributes) => {
+          const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+          for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+          return element;
+        };
+        map.replaceChildren();
+        if (showTiles) {
+          for (let y = Math.max(0, Math.floor(top / tileSize)); y < Math.min(world, Math.ceil((top + height) / tileSize)); y++) {
+            for (let x = Math.floor(left / tileSize); x < Math.ceil((left + width) / tileSize); x++) {
+              const column = (x % world + world) % world;
+              map.append(node('image', {
+                href: 'https://tile.openstreetmap.org/' + zoom + '/' + column + '/' + y + '.png',
+                x: x * tileSize - left, y: y * tileSize - top, width: tileSize, height: tileSize
+              }));
+            }
+          }
+        }
+        const xy = projected.map(([x, y, segment]) => [(x * scale - left).toFixed(1), (y * scale - top).toFixed(1), segment]);
+        const path = xy.map(([x, y, segment], index) => (index === 0 || segment ? 'M' : 'L') + x + ',' + y).join(' ');
+        for (const [stroke, size] of [['#102338', 6], ['#4ec8ff', 3]]) {
+          map.append(node('path', { d: path, fill: 'none', stroke, 'stroke-width': size, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+        }
+        for (let index = 1; index < xy.length - 1; index++) {
+          const [x, y, segment] = xy[index];
+          if (segment) map.append(node('circle', { cx: x, cy: y, r: 2, fill: '#4ec8ff' }));
+        }
+        map.append(node('circle', { cx: xy[0][0], cy: xy[0][1], r: 6, fill: '#35d982', stroke: '#102338', 'stroke-width': 2 }));
+        if (xy.length > 1) {
+          const [x, y] = xy.at(-1);
+          map.append(node('circle', { cx: x, cy: y, r: 5, fill: '#ff6969', stroke: '#102338', 'stroke-width': 2 }));
+        }
+      }
+
+      const readingLabels = new Map([
+        ['speed', 'Speed'], ['location', 'Current location'], ['heading', 'Heading'],
+        ['elevation', 'Elevation'], ['acceleration', 'Acceleration'], ['trip', 'Active trip distance'],
+        ['average', 'Trip average speed'], ['odometer', 'Odometer'], ['eta', 'Destination ETA']
+      ]);
+
+      function collectReadings(fields) {
+        const now = Date.now();
+        const fix = routeFixIsFresh(now);
+        const demo = demoInterval !== null;
+        const liveNumber = fix && !document.body.classList.contains('gps-unavailable');
+        const suffix = demo ? ' · demo' : '';
+        const unit = state.distanceUnit;
+        const divisor = unit === 'mi' ? 1609.344 : 1000;
+        const trip = demo ? demoTrip : state.trips[state.activeTrip];
+        const estimate = activeRoute?.estimate;
+        const eta = estimate && fix && !activeRoute.error && now - estimate.updatedAt < 2 * routeRefreshMs
+          ? clockFormats[state.clockFormat].format(estimate.arrivalAt) + ' · ' +
+            Math.max(1, Math.ceil(estimate.durationSeconds / 60)) + ' min · ' +
+            (estimate.distanceMeters / divisor).toFixed(1) + ' ' + unit
+          : null;
+        const current = {
+          speed: demo || liveNumber ? Math.min(999.9, Math.max(0, displaySpeedKmh())).toFixed(1) + ' km/h' + suffix : null,
+          location: fix ? (currentPlace && now - currentPlace.resolvedAt < 600000 && distanceFromFix(lastRouteFix, currentPlace) <= 250
+            ? currentPlace.label : lastRouteFix.latitude.toFixed(4) + ', ' + lastRouteFix.longitude.toFixed(4)) : null,
+          heading: fix && el('bearingReadout').dataset.fix === 'true'
+            ? el('compassDirection').textContent + ' ' + el('compassDegrees').textContent : null,
+          elevation: fix && Number.isFinite(currentElevation) ? formatElevation(currentElevation) : null,
+          acceleration: demo || liveNumber ? acceleration.toFixed(1) + ' m/s²' + suffix : null,
+          trip: (demo ? 'Demo trip' : 'Trip ' + state.activeTrip) + ' · ' + (trip.meters / divisor).toFixed(2) + ' ' + unit,
+          average: (trip.seconds > 0 ? trip.meters / trip.seconds * 3.6 : 0).toFixed(1) + ' km/h' + suffix,
+          odometer: ((demo ? demoOdometer : state.odoMeters) / divisor).toFixed(2) + ' ' + unit + suffix,
+          eta
+        };
+        return Object.fromEntries(fields.map(field => [field, current[field]]));
+      }
+
+      if (window.speedometerWebFeatures?.live) initializeLiveSharing();
+      if (window.speedometerWebFeatures) initializeVideoRecording();
+
+      function initializeLiveSharing() {
+        const menu = el('openLiveSharing');
+        const panel = el('sharingPanel');
+        const setup = el('sharingSetup');
+        const status = el('sharingStatus');
+        const choices = el('sharingFields');
+        const values = el('sharingValues');
+        const dashboardMenu = el('menuBtn');
+        const allowed = readingLabels;
+        const inputs = new Map();
+        let session = null;
+        let busy = false;
+
+        for (const [field, label] of allowed) {
+          const option = document.createElement('label');
+          const input = document.createElement('input');
+          input.type = 'checkbox';
+          input.checked = field === 'speed';
+          option.append(input, label);
+          choices.append(option);
+          inputs.set(field, input);
+        }
+
+        const request = payload => window.speedometerWebFeatures.share(payload);
+
+        function showValues(readings) {
+          values.replaceChildren();
+          if (!readings) return;
+          for (const [field, label] of allowed) {
+            if (!Object.hasOwn(readings, field)) continue;
+            const term = document.createElement('dt');
+            const value = document.createElement('dd');
+            term.textContent = label;
+            value.textContent = readings[field] ?? 'Unavailable';
+            values.append(term, value);
+          }
+        }
+
+        function updatePanel(message = '') {
+          const sender = session?.role === 'sender';
+          menu.querySelector('span').textContent = sender ? 'Live sharing · broadcasting' : 'Live sharing';
+          dashboardMenu.dataset.broadcasting = String(sender);
+          dashboardMenu.setAttribute('aria-label', sender ? 'Open settings, broadcasting live readings' : 'Open settings');
+          setup.hidden = Boolean(session);
+          el('sharingBroadcast').hidden = !sender;
+          el('sharingViewer').hidden = session?.role !== 'viewer';
+          el('broadcastCode').textContent = sender ? session.code.match(/.{1,4}/g).join(' ') : '';
+          status.textContent = message;
+        }
+
+        function endSession(message) {
+          clearTimeout(session?.timer);
+          session = null;
+          showValues(null);
+          updatePanel(message);
+        }
+
+        function displaySnapshot(result) {
+          const fresh = result.readings && result.ageMs < 5000;
+          showValues(fresh ? result.readings : null);
+          status.textContent = fresh ? 'Live readings' : 'Waiting for fresh readings…';
+        }
+
+        async function update(active) {
+          if (active !== session) return;
+          if (document.hidden) {
+            active.timer = setTimeout(() => update(active), 1000);
+            return;
+          }
+          const started = Date.now();
+          const sender = active.role === 'sender';
+          const payload = sender
+            ? { action: 'publish', code: active.code, token: active.token, readings: collectReadings(active.fields) }
+            : { action: 'read', code: active.code };
+          const result = await request(payload);
+          if (active !== session) return;
+          if (result.status === 404 || result.status === 403) {
+            endSession('Session ended.');
+            return;
+          }
+          if (result.status !== 200) {
+            showValues(null);
+            status.textContent = 'Connection lost. Reconnecting…';
+          } else if (sender) {
+            status.textContent = 'Broadcasting selected readings';
+          } else {
+            displaySnapshot(result);
+          }
+          active.timer = setTimeout(() => update(active), Math.max(250, 1000 - (Date.now() - started)));
+        }
+
+        menu.addEventListener('click', () => {
+          closeDrawer();
+          panel.showModal();
+        });
+        el('closeSharing').addEventListener('click', () => panel.close());
+        panel.addEventListener('close', () => {
+          if (session?.role === 'viewer') endSession('');
+        });
+        el('startSharing').addEventListener('click', async () => {
+          if (busy || session) return;
+          const fields = [...inputs].filter(([, input]) => input.checked).map(([field]) => field);
+          if (!fields.length) {
+            status.textContent = 'Choose at least one reading.';
+            return;
+          }
+          busy = true;
+          status.textContent = 'Starting broadcast…';
+          const result = await request({ action: 'create', readings: collectReadings(fields) });
+          busy = false;
+          if (result.status !== 200) {
+            status.textContent = result.error;
+            return;
+          }
+          if (!panel.open) {
+            request({ action: 'stop', code: result.code, token: result.token });
+            return;
+          }
+          session = { role: 'sender', code: result.code, token: result.token, fields };
+          updatePanel('Broadcasting selected readings');
+          update(session);
+        });
+        el('stopSharing').addEventListener('click', async () => {
+          if (session?.role !== 'sender') return;
+          const { code, token } = session;
+          endSession('Stopping broadcast…');
+          busy = true;
+          const result = await request({ action: 'stop', code, token });
+          busy = false;
+          status.textContent = result.status === 200 || result.status === 404
+            ? 'Broadcast stopped.' : 'Broadcast paused on this device. The session will expire.';
+        });
+        el('sharingJoin').addEventListener('submit', async event => {
+          event.preventDefault();
+          if (busy || session) return;
+          const code = el('sharingCodeInput').value.toUpperCase().replace(/[\s-]/g, '');
+          if (!/^[23456789A-HJ-NP-Z]{12}$/.test(code)) {
+            status.textContent = 'Enter the 12-character pairing code.';
+            return;
+          }
+          busy = true;
+          status.textContent = 'Connecting…';
+          const result = await request({ action: 'read', code });
+          busy = false;
+          if (!panel.open) return;
+          if (result.status !== 200) {
+            status.textContent = result.error;
+            return;
+          }
+          session = { role: 'viewer', code };
+          el('sharingCodeInput').value = '';
+          updatePanel();
+          displaySnapshot(result);
+          update(session);
+        });
+        el('leaveSharing').addEventListener('click', () => endSession('Left session.'));
+        el('sharingNetwork').textContent = 'Pair using the code shown on the sending device.';
+        menu.hidden = false;
+      }
+
+      function paintRecordingFrame(canvas, video, fields, readings) {
+        const ctx = canvas.getContext('2d');
+        const { width, height } = canvas;
+        ctx.drawImage(video, 0, 0, width, height);
+        const scale = Math.max(0.45, Math.min(width, height) / 540);
+        const pad = Math.round(12 * scale);
+        const rowHeight = Math.round(21 * scale);
+        const panelWidth = Math.min(width - pad * 2, Math.round(420 * scale));
+        const panelHeight = (fields.length - 1) * rowHeight + Math.round(56 * scale);
+        const top = height - panelHeight - pad;
+        ctx.fillStyle = 'rgba(7, 12, 20, 0.84)';
+        ctx.fillRect(pad, top, panelWidth, panelHeight);
+        ctx.fillStyle = '#b7f5ff';
+        ctx.textBaseline = 'middle';
+        ctx.font = 'bold ' + Math.round(24 * scale) + 'px system-ui, sans-serif';
+        ctx.fillText(readings.speed || 'Speed unavailable', pad * 2, top + Math.round(22 * scale), panelWidth - pad * 2);
+        ctx.fillStyle = '#fff';
+        ctx.font = Math.round(15 * scale) + 'px system-ui, sans-serif';
+        for (const [index, field] of fields.slice(1).entries()) {
+          const label = readingLabels.get(field) + ' · ' + (readings[field] ?? 'Unavailable');
+          ctx.fillText(label, pad * 2, top + Math.round(49 * scale) + index * rowHeight, panelWidth - pad * 2);
+        }
+      }
+
+      function initializeVideoRecording() {
+        const launch = el('openVideoPanel');
+        const panel = el('videoPanel');
+        const status = el('videoStatus');
+        const fieldset = el('videoFields');
+        const toggle = el('recordVideo');
+        const camera = el('videoCapture');
+        const canvas = el('videoFrame');
+        const library = el('videoLibrary');
+        const files = el('videoSavedFiles');
+        const player = el('videoPlayback');
+        const play = el('playSavedVideo');
+        const share = el('shareSavedVideo');
+        const chunkSize = 96 * 1024;
+        const previewLimit = 24 * 1024 * 1024;
+        const options = new Map();
+        let active = null;
+        let saved = [];
+        let libraryRequest = 0;
+        let playbackRequest = 0;
+        let playbackUrl = '';
+
+        for (const [field, label] of readingLabels) {
+          const row = document.createElement('label');
+          const input = document.createElement('input');
+          input.type = 'checkbox';
+          input.checked = field === 'speed';
+          input.disabled = field === 'speed';
+          row.append(input, label);
+          fieldset.append(row);
+          options.set(field, input);
+        }
+        const request = (action, payload = {}) => window.speedometerWebFeatures.video(action,payload);
+
+        function selectedVideo() { return saved.find(clip => clip.name === files.value); }
+
+        function clearPlayback() {
+          playbackRequest += 1;
+          player.pause();
+          player.removeAttribute('src');
+          player.load();
+          player.hidden = true;
+          if (playbackUrl) URL.revokeObjectURL(playbackUrl);
+          playbackUrl = '';
+        }
+
+        function updateFileActions() {
+          const clip = selectedVideo();
+          play.disabled = Boolean(active) || !clip;
+          share.disabled = Boolean(active) || !clip;
+        }
+
+        async function loadLibrary(preferred) {
+          if (!panel.open || !library.open) return;
+          const id = ++libraryRequest;
+          try {
+            const list = await request('list');
+            if (id !== libraryRequest || !panel.open) return;
+            const selection = preferred || files.value;
+            saved = list;
+            if (!saved.some(clip => clip.name === selection)) clearPlayback();
+            files.replaceChildren(...saved.map(clip => new Option(
+              new Date(clip.started).toLocaleString() + ' · ' + clip.format.toUpperCase(), clip.name
+            )));
+            if (saved.some(clip => clip.name === selection)) files.value = selection;
+            if (!saved.length) files.replaceChildren(new Option('No saved videos', ''));
+            updateFileActions();
+          } catch (error) {
+            if (id === libraryRequest) status.textContent = error.message;
+          }
+        }
+
+        function stopRecording(reason = '') {
+          const session = active;
+          if (!session || session.stopping) return;
+          session.stopping = true;
+          session.reason = reason;
+          toggle.disabled = true;
+          status.textContent = session.recorder ? 'Saving video…' : 'Closing camera…';
+          cancelAnimationFrame(session.frame);
+          if (session.recorder && session.recorder.state !== 'inactive') session.recorder.stop();
+        }
+
+        function releaseCamera(session) {
+          session.stream?.getTracks().forEach(track => track.stop());
+          session.canvasStream?.getTracks().forEach(track => track.stop());
+          camera.srcObject = null;
+          canvas.hidden = true;
+        }
+
+        function readyForNext(session) {
+          if (active !== session) return;
+          active = null;
+          fieldset.disabled = false;
+          toggle.disabled = false;
+          toggle.textContent = 'Start recording';
+          updateFileActions();
+        }
+
+        async function saveRecording(session) {
+          session.stopping = true;
+          toggle.disabled = true;
+          status.textContent = 'Saving video…';
+          cancelAnimationFrame(session.frame);
+          releaseCamera(session);
+          try {
+            await session.queue;
+            if (session.error) throw session.error;
+            await request('finish', { name: session.name, size: session.offset });
+            status.textContent = session.reason ? session.reason + ' Video saved.' : 'Video saved.';
+            if (panel.open) {
+              library.open = true;
+              await loadLibrary(session.name);
+            }
+          } catch (error) {
+            await request('abort', { name: session.name }).catch(() => {});
+            status.textContent = 'Could not save video. ' + error.message;
+          } finally {
+            readyForNext(session);
+          }
+        }
+
+        function saveSegment(session, blob) {
+          if (!blob.size) return;
+          session.queuedBytes += blob.size;
+          session.queue = session.queue.then(async () => {
+            if (session.error) return;
+            for (let start = 0; start < blob.size; start += chunkSize) {
+              const bytes = new Uint8Array(await blob.slice(start, start + chunkSize).arrayBuffer());
+              await request('append', { name: session.name, offset: session.offset, bytes: Array.from(bytes) });
+              session.offset += bytes.length;
+            }
+          }).catch(error => {
+            session.error = error;
+            stopRecording();
+          }).finally(() => {
+            session.queuedBytes -= blob.size;
+          });
+          if (session.queuedBytes > 6 * 1024 * 1024) stopRecording('Stopped early because storage was slow.');
+        }
+
+        async function startRecording() {
+          if (active) return;
+          if (!navigator.mediaDevices?.getUserMedia || !canvas.captureStream || typeof MediaRecorder !== 'function') {
+            status.textContent = 'This device’s WebView does not support video recording.';
+            return;
+          }
+          const mime = ['video/webm;codecs=vp8', 'video/mp4', 'video/webm']
+            .find(type => MediaRecorder.isTypeSupported(type));
+          if (!mime) {
+            status.textContent = 'This device has no supported video encoder.';
+            return;
+          }
+          const fields = [...options].filter(([, input]) => input.checked).map(([field]) => field);
+          const session = { fields, queue: Promise.resolve(), offset: 0, queuedBytes: 0 };
+          active = session;
+          clearPlayback();
+          updateFileActions();
+          fieldset.disabled = true;
+          toggle.disabled = true;
+          status.textContent = 'Opening camera…';
+          try {
+            session.stream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+              audio: false
+            });
+            if (session.stopping) return;
+            camera.srcObject = session.stream;
+            await camera.play();
+            if (session.stopping) return;
+            if (!camera.videoWidth || !camera.videoHeight) throw new Error('No camera frames are available.');
+            const shortSide = Math.min(camera.videoWidth, camera.videoHeight);
+            const longSide = Math.max(camera.videoWidth, camera.videoHeight);
+            const scale = Math.min(1, 720 / shortSide, 1280 / longSide);
+            canvas.width = Math.max(2, Math.floor(camera.videoWidth * scale / 2) * 2);
+            canvas.height = Math.max(2, Math.floor(camera.videoHeight * scale / 2) * 2);
+            let readings = collectReadings(fields);
+            paintRecordingFrame(canvas, camera, fields, readings);
+            canvas.hidden = false;
+            session.canvasStream = canvas.captureStream(24);
+            const recorder = new MediaRecorder(session.canvasStream, { mimeType: mime, videoBitsPerSecond: 1600000 });
+            const format = (recorder.mimeType || mime).startsWith('video/mp4') ? 'mp4' : 'webm';
+            const nonce = Array.from(crypto.getRandomValues(new Uint8Array(4)), n => n.toString(16).padStart(2, '0')).join('');
+            session.name = 'Speedometer-' + Date.now() + '-' + nonce + '.' + format;
+            await request('begin', { name: session.name });
+            if (session.stopping) return;
+            recorder.addEventListener('dataavailable', event => saveSegment(session, event.data));
+            recorder.addEventListener('error', event => {
+              session.error = event.error || new Error('The video encoder stopped.');
+              stopRecording();
+            });
+            recorder.addEventListener('stop', () => saveRecording(session), { once: true });
+            session.stream.getVideoTracks()?.[0]?.addEventListener('ended', () => {
+              stopRecording('The camera disconnected.');
+            }, { once: true });
+            recorder.start(750);
+            session.recorder = recorder;
+            toggle.disabled = false;
+            toggle.textContent = 'Stop recording';
+            status.textContent = 'Recording · 00:00';
+            const started = performance.now();
+            let lastPaint = 0;
+            let lastSample = 0;
+            let lastSecond = 0;
+            const frame = now => {
+              if (session.stopping) return;
+              if (now - lastSample >= 200) {
+                readings = collectReadings(fields);
+                lastSample = now;
+              }
+              if (now - lastPaint >= 1000 / 26 && camera.readyState >= 2) {
+                paintRecordingFrame(canvas, camera, fields, readings);
+                lastPaint = now;
+              }
+              const seconds = Math.floor((now - started) / 1000);
+              if (seconds !== lastSecond) {
+                lastSecond = seconds;
+                status.textContent = 'Recording · ' + String(Math.floor(seconds / 60)).padStart(2, '0') +
+                  ':' + String(seconds % 60).padStart(2, '0');
+              }
+              session.frame = requestAnimationFrame(frame);
+            };
+            session.frame = requestAnimationFrame(frame);
+          } catch (error) {
+            status.textContent = error.name === 'NotAllowedError' ? 'Allow camera access, then try again.' : error.message;
+          } finally {
+            if (!session.recorder) {
+              releaseCamera(session);
+              if (session.reason) status.textContent = session.reason;
+              if (session.name) await request('abort', { name: session.name }).catch(() => {});
+              readyForNext(session);
+            }
+          }
+        }
+
+        launch.addEventListener('click', () => {
+          if (cameraRequest) stopCamera();
+          closeDrawer();
+          panel.showModal();
+          loadLibrary();
+        });
+        el('closeVideoPanel').addEventListener('click', () => panel.close());
+        panel.addEventListener('close', () => {
+          stopRecording('Recording ended when the panel closed.');
+          clearPlayback();
+        });
+        toggle.addEventListener('click', () => active ? stopRecording() : startRecording());
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) {
+            stopRecording('Recording ended when Speedometer left the foreground.');
+            player.pause();
+          }
+        });
+        library.addEventListener('toggle', () => {
+          if (library.open) loadLibrary();
+          else clearPlayback();
+        });
+        files.addEventListener('change', () => {
+          clearPlayback();
+          updateFileActions();
+        });
+        play.addEventListener('click', async () => {
+          const clip = selectedVideo();
+          if (!clip || active) return;
+          clearPlayback();
+          if (clip.size > previewLimit) {
+            status.textContent = 'This video is too large for in-app preview. Use Share video to open it in a player.';
+            return;
+          }
+          const id = playbackRequest;
+          play.disabled = true;
+          status.textContent = 'Loading saved video…';
+          try {
+            const chunks = [];
+            let offset = 0;
+            while (offset < clip.size) {
+              const data = await request('read', { name: clip.name, offset });
+              if (id !== playbackRequest) return;
+              if (!data.length) throw new Error('The saved video is incomplete.');
+              chunks.push(Uint8Array.from(data));
+              offset += data.length;
+            }
+            playbackUrl = URL.createObjectURL(new Blob(chunks, { type: 'video/' + clip.format }));
+            player.src = playbackUrl;
+            player.hidden = false;
+            status.textContent = '';
+            await player.play().catch(() => {});
+          } catch (error) {
+            if (id === playbackRequest) status.textContent = error.message;
+          } finally {
+            if (id === playbackRequest) updateFileActions();
+          }
+        });
+        share.addEventListener('click', async () => {
+          const clip = selectedVideo();
+          if (!clip || active) return;
+          share.disabled = true;
+          try { await request('share', { name: clip.name }); }
+          catch (error) { status.textContent = error.message; }
+          finally { updateFileActions(); }
+        });
+        launch.hidden = false;
+      }
+
       el('distanceUnitBtn').addEventListener('click', () => { state.distanceUnit = state.distanceUnit === 'km' ? 'mi' : 'km'; calibrateInput.value = ''; saveState(); render(); });
       el('decimalToggleBtn').addEventListener('click', () => { state.showDecimal = !state.showDecimal; saveState(); render(); });
       wakeToggleBtn.addEventListener("click", toggleWakeLock);
@@ -5688,6 +6778,6 @@
       else openTutorial();
     })();
   </script>
-  <script defer src="./google-sheets-backup.js?v=3"></script>
+  <script defer src="./google-sheets-backup.js?v=4"></script>
 </body>
 </html>
