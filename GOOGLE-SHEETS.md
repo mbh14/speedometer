@@ -23,3 +23,26 @@ private spreadsheet containing a revision history. Sync runs while the page is o
 The embedded Android WebView uses separate local storage. Google sign-in there
 requires a separate native OAuth flow, so the web backup controls are hidden in
 Expo Go and in the standalone Android build.
+
+## Persistent owner connection for GitHub Pages
+
+Configure the Apps Script in hosting/sheets-sync/Code.gs with script properties
+SPEEDOMETER_SYNC_SHEET_ID for the existing Speedometer Sync spreadsheet ID and
+SPEEDOMETER_SYNC_CODE for a private, randomly generated access code. The code
+must contain 32 to 128 letters, digits, hyphens or underscores. Use a separate
+code from other Speedometer services. Deploy the Web app to run as the owner
+with the approved access setting. The bridge checks the private code before
+opening the spreadsheet and appends to the existing first-tab revision log.
+
+Set SPEEDOMETER_SHEETS_SYNC_ENDPOINT to the deployed HTTPS Apps Script URL
+when generating Pages. Keep the code in Script Properties. It is never a
+build variable. Open Settings > Google Sheets sync on a trusted browser and
+link it once using the private code. Clearing site data or choosing Disconnect
+forgets the link. A newly linked browser with no saved local dashboard restores
+the sheet on open. Conflicting local and sheet edits retain the existing
+device-or-sheet choice. The browser syncs every 20 seconds while open and
+applies incoming data when GPS and Demo are stopped.
+
+The snapshot includes all persisted web dashboard settings and trip data.
+Session state, access codes, GPS positions, destinations, and Android-only
+recordings do not belong to the snapshot.

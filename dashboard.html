@@ -2253,6 +2253,11 @@
       <summary><span class="setting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M4 14h16M11 9v11"/></svg></span><span class="setting-caption"><strong>Sheets sync</strong><small>Back up trips &amp; settings</small></span></summary>
       <div class="settings-section-body">
         <p class="gps-meta">Sync trips and settings while Speedometer is open. GPS coordinates stay on the device.</p>
+        <div id="sheetsOwnerFields" hidden>
+          <label for="sheetsOwnerCode">Private sync code</label>
+          <input class="text-input" id="sheetsOwnerCode" type="password" maxlength="128" autocomplete="off" spellcheck="false" />
+          <p class="gps-meta">Link this browser once to automatically restore and sync your dashboard each time it opens.</p>
+        </div>
         <button class="action-btn primary" id="sheetsSave" type="button" disabled>Connect Google Sheets</button>
         <button class="action-btn" id="sheetsRestore" type="button" hidden>Disconnect</button>
         <button class="action-btn" id="sheetsUseLocal" type="button" hidden>Keep this device’s version</button>
@@ -2416,7 +2421,8 @@
         weatherEffects: false,
         weatherSounds: false,
         weatherFlash: false,
-        digitalHeading: false
+        digitalHeading: false,
+        keepScreenAwake: false
       };
 
       const readoutControls = {
@@ -2436,6 +2442,7 @@
           if (typeof saved.weatherEffects === 'boolean') state.weatherEffects = saved.weatherEffects;
           if (typeof saved.weatherSounds === 'boolean') state.weatherSounds = saved.weatherSounds;
           if (typeof saved.weatherFlash === 'boolean') state.weatherFlash = saved.weatherFlash;
+          if (typeof saved.keepScreenAwake === 'boolean') state.keepScreenAwake = saved.keepScreenAwake;
           if (typeof saved.digitalHeading === 'boolean') state.digitalHeading = saved.digitalHeading;
           if (Number.isInteger(saved.accelerationMin) && saved.accelerationMin >= -20 && saved.accelerationMin <= -1) state.accelerationMin = saved.accelerationMin;
           if (Number.isInteger(saved.accelerationMax) && saved.accelerationMax >= 1 && saved.accelerationMax <= 20) state.accelerationMax = saved.accelerationMax;
@@ -2483,19 +2490,31 @@
           if (Number.isFinite(saved.tripMeters) && saved.tripMeters >= 0) state.tripMeters = saved.tripMeters;
         }
       }
-      try { loadStoredState(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')); } catch (_) {}
+      let hadLocalState = false;
+      try {
+        const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        hadLocalState = Boolean(stored);
+        loadStoredState(stored);
+      } catch (_) {}
+      window.speedometerHadLocalState = hadLocalState;
 
       window.speedometerBackupState = () => JSON.parse(JSON.stringify(state));
 
       window.speedometerCanApplySync = () => watchId === null && demoInterval === null;
       window.speedometerApplySync = snapshot => {
         if (!window.speedometerCanApplySync()) return false;
-        loadStoredState({...snapshot, guidedTutorialSeen: state.guidedTutorialSeen});
+        loadStoredState({...snapshot, guidedTutorialSeen: snapshot.guidedTutorialSeen ?? state.guidedTutorialSeen});
         syncAccelerationRange();
         syncSpeedCalibration();
         applyModeUI();
         resetSelectedScale();
         syncFloatingControls();
+        showDistanceFactor();
+        renderHistory();
+        if (state.guidedTutorialSeen && !tutorialPanel.hidden) endTutorial();
+        updateDriveTools();
+        syncWakePreference();
+        saveState();
         return true;
       };
       function saveState() {
@@ -2531,7 +2550,7 @@
       let sweepActive = false;
       let sweepFrame = null;
       let wakeLock = null;
-      let wakeActive = false;
+      let wakeRequestPending = false;
       let toastTimer = null;
 
       const el = (id) => document.getElementById(id);
@@ -5057,35 +5076,48 @@
       document.addEventListener('pointerdown', cancelStartupSweep, {passive:true});
       document.addEventListener('visibilitychange', cancelStartupSweep);
 
-      async function toggleWakeLock() {
-        if (!("wakeLock" in navigator)) {
-          showToast("Screen Wake Lock not supported in this browser");
+      function renderWakePreference() {
+        const enabled = state.keepScreenAwake;
+        wakeStatus.textContent = wakeLock ? 'On' : enabled ? 'Waiting' : 'Off';
+        wakeToggleBtn.textContent = enabled ? 'Screen awake: ON' : 'Screen awake: OFF';
+        wakeToggleBtn.className = enabled ? 'action-btn primary' : 'action-btn';
+      }
+
+      async function syncWakePreference(showError = false) {
+        renderWakePreference();
+        if (!state.keepScreenAwake) {
+          await wakeLock?.release().catch(() => {});
           return;
         }
+        if (!navigator.wakeLock || document.hidden || wakeLock || wakeRequestPending) return;
+        wakeRequestPending = true;
         try {
-          if (!wakeActive) {
-            wakeLock = await navigator.wakeLock.request("screen");
-            wakeActive = true;
-            wakeStatus.textContent = "On";
-            wakeToggleBtn.textContent = "Screen awake: ON";
-            wakeToggleBtn.className = "action-btn primary";
-            wakeLock.addEventListener("release", () => {
-              wakeActive = false;
-              wakeStatus.textContent = "Off";
-              wakeToggleBtn.textContent = "Screen awake: OFF";
-              wakeToggleBtn.className = "action-btn";
-            });
-          } else {
-            if (wakeLock) await wakeLock.release();
-            wakeLock = null;
-            wakeActive = false;
-            wakeStatus.textContent = "Off";
-            wakeToggleBtn.textContent = "Screen awake: OFF";
-            wakeToggleBtn.className = "action-btn";
+          const lock = await navigator.wakeLock.request('screen');
+          if (!state.keepScreenAwake) {
+            await lock.release();
+            return;
           }
-        } catch (_) {
-          showToast("Unable to keep screen awake");
+          wakeLock = lock;
+          lock.addEventListener('release', () => {
+            if (wakeLock === lock) wakeLock = null;
+            renderWakePreference();
+          });
+        } catch {
+          if (showError) showToast('Unable to keep screen awake');
+        } finally {
+          wakeRequestPending = false;
+          renderWakePreference();
         }
+      }
+
+      function toggleWakeLock() {
+        if (!navigator.wakeLock) {
+          showToast('Screen Wake Lock not supported in this browser');
+          return;
+        }
+        state.keepScreenAwake = !state.keepScreenAwake;
+        saveState();
+        syncWakePreference(true);
       }
 
       function openDrawer() {
@@ -5533,13 +5565,10 @@
       el('decimalToggleBtn').addEventListener('click', () => { state.showDecimal = !state.showDecimal; saveState(); render(); });
       wakeToggleBtn.addEventListener("click", toggleWakeLock);
 
-      document.addEventListener("visibilitychange", async () => {
-        if (wakeActive && document.visibilityState === "visible" && "wakeLock" in navigator) {
-          try {
-            wakeLock = await navigator.wakeLock.request("screen");
-          } catch (_) {}
-        }
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") syncWakePreference();
       });
+      syncWakePreference();
 
       syncAccelerationRange();
       syncSpeedCalibration();

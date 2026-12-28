@@ -6,6 +6,14 @@
   const backup = document.getElementById('sheetsSave');
   const restore = document.getElementById('sheetsRestore');
   const clientId = document.querySelector('meta[name="speedometer-google-client-id"]')?.content;
+  const endpoint = document.querySelector('meta[name="speedometer-sheets-sync-endpoint"]')?.content;
+  const ownerLinkKey = 'speedometer-sheets-owner-link-v1';
+  const ownerFields = document.getElementById('sheetsOwnerFields');
+  const ownerCodeInput = document.getElementById('sheetsOwnerCode');
+  let ownerCode = '';
+  const readLocal = key => {
+    try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }
+  };
   const scope = 'https://www.googleapis.com/auth/drive.file';
   const stateKey = 'speedometer-sheets-sync-v2';
   const fileType = 'application/vnd.google-apps.spreadsheet';
@@ -14,7 +22,8 @@
   const tripFields = ['meters', 'seconds', 'statsMeters', 'statsSeconds', 'movingSeconds', 'topSpeed', 'highestElevation'];
   const settings = ['mode', 'odoMeters', 'tripMeters', 'activeTrip', 'accelerationMin', 'accelerationMax',
     'distanceFactor', 'speedOffset', 'speedPercent', 'speedCalibrationMode', 'scaleMode', 'theme', 'brightness', 'headingSize', 'headingHeight', 'speedSize', 'speedHeight', 'ledColor', 'dayLedColor', 'cameraTransparency', 'cameraBackgroundTransparency',
-    'distanceUnit', 'showDecimal'];
+    'distanceUnit', 'showDecimal', 'guidedTutorialSeen', 'floatingLayout', 'floatingSize', 'floatingOpacity',
+    'floatingHeading', 'clockFormat', 'timeEtaPlacement', 'weatherEffects', 'weatherSounds', 'weatherFlash', 'digitalHeading', 'keepScreenAwake'];
 
   function projectTrip(trip) {
     return Object.fromEntries(tripFields.filter(key => Number.isFinite(trip?.[key])).map(key => [key, trip[key]]));
@@ -38,7 +47,7 @@
     return picked;
   }
 
-  if (!clientId || !clientId.endsWith('.apps.googleusercontent.com')) {
+  if (!endpoint && (!clientId || !clientId.endsWith('.apps.googleusercontent.com'))) {
     status.textContent = 'Google sign-in is awaiting app setup.';
     backup.disabled = restore.disabled = true;
     return;
@@ -48,7 +57,7 @@
   script.src = 'https://accounts.google.com/gsi/client';
   script.async = true;
   script.onload = () => {
-    client = google.accounts.oauth2.initTokenClient({
+    client = window.google.accounts.oauth2.initTokenClient({
       client_id: clientId,
       scope,
       callback(response) {
@@ -56,7 +65,7 @@
         const request = pending;
         pending = null;
         if (response.error || !response.access_token ||
-            !google.accounts.oauth2.hasGrantedAllScopes(response, scope)) {
+            !window.google.accounts.oauth2.hasGrantedAllScopes(response, scope)) {
           request.reject(Error('Google sign-in did not grant backup access.'));
           return;
         }
@@ -73,7 +82,14 @@
     status.textContent = 'Connect Google Sheets to start syncing.';
   };
   script.onerror = () => { status.textContent = 'Could not load Google sign-in. Check your connection.'; };
-  document.head.append(script);
+  if (endpoint) {
+    ownerFields.hidden = false;
+    backup.textContent = 'Link this browser';
+    backup.disabled = false;
+    status.textContent = 'Enter your private sync code once to link this browser.';
+  } else {
+    document.head.append(script);
+  }
 
   function authorize() {
     if (token && Date.now() < expires - 30000) return Promise.resolve();
@@ -117,8 +133,31 @@
   const useCloud = document.getElementById('sheetsUseCloud');
   const snapshot = () => JSON.stringify(projectState(window.speedometerBackupState()));
 
-  function remember(revision, data) {
-    baseline = { id: sheet.id, revision, data };
+  const startup = snapshot();
+  const matchesPrior = (local, prior) => {
+    const settingsNow = JSON.parse(local);
+    return Object.entries(JSON.parse(prior))
+      .every(([key, value]) => JSON.stringify(settingsNow[key]) === JSON.stringify(value));
+  };
+
+  async function ownerRequest(action, payload = {}) {
+    const response = await fetch(endpoint, {
+      method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      body: JSON.stringify({ action, code: ownerCode, ...payload }),
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!response.ok) throw Error('Sheets bridge returned an error (' + response.status + ').');
+    const result = await response.json();
+    if (result.error) {
+      const error = Error(result.error);
+      error.code = result.code;
+      throw error;
+    }
+    return result;
+  }
+
+  function remember(revision, data, upgrade = false) {
+    baseline = { id: sheet.id, revision, data, upgrade };
     try { localStorage.setItem(stateKey, JSON.stringify(baseline)); } catch {}
   }
 
@@ -129,6 +168,18 @@
   }
 
   async function latest() {
+    if (ownerCode) {
+      const result = await ownerRequest('latest');
+      if (!result.sheetId) throw Error('Sheets bridge did not return its sheet.');
+      if (sheet.id !== result.sheetId) {
+        sheet.id = result.sheetId;
+        const saved = readLocal(stateKey);
+        baseline = saved?.id === sheet.id ? saved : null;
+      }
+      const remote = result.latest;
+      if (remote) remote.data = JSON.stringify(projectState(JSON.parse(remote.data)));
+      return remote;
+    }
     const rows = (await request(valuesUrl(sheet.id, 'A:C'))).values || [];
     if (!rows.length) return null;
     const [revision, parent, count] = rows.at(-1);
@@ -142,6 +193,11 @@
   }
 
   async function append(data, parent = '-') {
+    if (ownerCode) {
+      const { revision } = await ownerRequest('append', { data, parent });
+      remember(revision, data);
+      return;
+    }
     const chars = Array.from(data);
     const parts = [];
     for (let i = 0; i < chars.length; i += 15000) parts.push(chars.slice(i, i + 15000).join(''));
@@ -152,7 +208,20 @@
     remember(revision, data);
   }
 
-  function disconnect(message) {
+  function beginSync() {
+    backup.hidden = true;
+    restore.hidden = false;
+    ownerFields.hidden = true;
+    clearInterval(timer);
+    timer = setInterval(sync, 20000);
+  }
+
+  function disconnect(message, forget = false) {
+    if (forget) {
+      try { localStorage.removeItem(ownerLinkKey); } catch {}
+    }
+    ownerCode = '';
+    ownerFields.hidden = !endpoint;
     clearInterval(timer);
     timer = sheet = token = baseline = null;
     showConflict(null);
@@ -163,7 +232,7 @@
 
   async function sync() {
     if (busy || conflict || !sheet) return;
-    if (!token || Date.now() >= expires - 30000) {
+    if (!ownerCode && (!token || Date.now() >= expires - 30000)) {
       disconnect('Google session expired. Reconnect to resume syncing.');
       return;
     }
@@ -173,26 +242,57 @@
       const local = snapshot();
       if (!remote) await append(local);
       else if (remote.data === local) remember(remote.revision, local);
-      else if (!baseline || (remote.revision !== baseline.revision &&
-          (local !== baseline.data || (remote.previous && remote.parent !== remote.previous)))) {
-        showConflict(remote);
-        return;
-      } else if (remote.revision !== baseline.revision) {
+      else if (remote.revision === baseline?.revision) {
+        if (local !== baseline.data || baseline.upgrade) await append(local, remote.revision);
+      } else {
+        const cleanBrowser = !window.speedometerHadLocalState && local === startup;
+        const compatible = matchesPrior(local, remote.data);
+        const noLocalEdits = baseline && matchesPrior(local, baseline.data);
+        const historyConsistent = !remote.previous || remote.parent === remote.previous;
+        if (!cleanBrowser && !compatible && !(noLocalEdits && historyConsistent)) {
+          showConflict(remote);
+          return;
+        }
         if (!window.speedometerApplySync(JSON.parse(remote.data))) {
           status.textContent = 'Sheet changes will apply when GPS and Demo are stopped.';
           return;
         }
-        remember(remote.revision, snapshot());
-      } else if (local !== baseline.data) await append(local, remote.revision);
+        const restored = snapshot();
+        remember(remote.revision, restored, !cleanBrowser && compatible && restored !== remote.data);
+      }
       status.textContent = 'Connected · Last checked ' + new Date().toLocaleTimeString();
     } catch (error) {
-      if (!token) disconnect(error.message);
+      if (error.code === 'UNAUTHORIZED') disconnect(error.message, true);
+      else if (!token && !ownerCode) disconnect(error.message);
       else status.textContent = 'Sync paused. ' + error.message + ' Local data is kept.';
     } finally { busy = false; }
   }
 
   backup.addEventListener('click', async () => {
-    if (busy || !client) return;
+    if (busy || (!client && !endpoint)) return;
+    if (endpoint) {
+      const code = ownerCodeInput.value.trim();
+      if (!/^[A-Za-z0-9_-]{32,128}$/.test(code)) {
+        status.textContent = 'Enter your private sync code.';
+        return;
+      }
+      busy = backup.disabled = true;
+      ownerCode = code;
+      sheet = {};
+      status.textContent = 'Linking this browser…';
+      try {
+        await latest();
+        try { localStorage.setItem(ownerLinkKey, JSON.stringify({ endpoint, code })); } catch {}
+        ownerCodeInput.value = '';
+        beginSync();
+      } catch (error) {
+        disconnect(error.message);
+      } finally {
+        busy = backup.disabled = false;
+      }
+      await sync();
+      return;
+    }
     busy = backup.disabled = true;
     try {
       status.textContent = 'Connecting to Google…';
@@ -201,17 +301,15 @@
       if (!sheet) sheet = await request('https://www.googleapis.com/drive/v3/files?fields=id,name', 'POST', {
         name: 'Speedometer Sync', mimeType: fileType, appProperties: {speedometer: marker}
       });
-      const saved = JSON.parse(localStorage.getItem(stateKey) || 'null');
+      const saved = readLocal(stateKey);
       baseline = saved?.id === sheet.id ? saved : null;
-      backup.hidden = true;
-      restore.hidden = false;
-      timer = setInterval(sync, 20000);
+      beginSync();
     } catch (error) { disconnect(error.message); }
     finally { busy = backup.disabled = false; }
     await sync();
   });
   restore.addEventListener('click', () => {
-    if (!busy) disconnect('Disconnected. Your data stays on this device.');
+    if (!busy) disconnect('Disconnected. Your data stays on this device.', true);
   });
   async function resolve(preferLocal) {
     if (busy || !conflict) return;
@@ -239,4 +337,12 @@
   useCloud.addEventListener('click', () => resolve(false));
   window.addEventListener('online', sync);
   window.addEventListener('focus', sync);
+  const ownerLink = readLocal(ownerLinkKey);
+  if (endpoint && ownerLink?.endpoint === endpoint && /^[A-Za-z0-9_-]{32,128}$/.test(ownerLink.code)) {
+    ownerCode = ownerLink.code;
+    sheet = {};
+    beginSync();
+    status.textContent = 'Restoring saved dashboard…';
+    sync();
+  }
 })();
