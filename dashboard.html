@@ -2037,12 +2037,20 @@
     <div id="sharingBroadcast" hidden>
       <p class="gps-meta">Enter this code on the receiving device.</p>
       <p id="broadcastCode"></p>
+      <button id="shareCamera" class="action-btn" type="button">Share rear camera</button>
       <button id="stopSharing" class="action-btn" type="button">Stop broadcast</button>
     </div>
     <div id="sharingViewer" hidden>
+      <button id="watchCamera" class="action-btn" type="button">Watch live camera</button>
       <dl id="sharingValues"></dl>
       <button id="linkDashboard" class="action-btn primary" type="button">Use on dashboard</button>
       <button id="leaveSharing" class="action-btn" type="button">Leave session</button>
+    </div>
+    <button id="stopLiveCamera" class="action-btn" type="button" hidden>Stop live camera</button>
+    <p id="liveCameraStatus" class="gps-meta" role="status"></p>
+    <div style="position:relative">
+      <video id="liveCamera" playsinline autoplay muted hidden style="width:100%;border-radius:8px"></video>
+      <output id="liveCameraSpeed" aria-label="Shared speed" hidden style="position:absolute;top:8px;left:8px;background:#07121ee8;color:#fff;padding:5px 9px;border-radius:6px"></output>
     </div>
   </dialog>
 
@@ -6222,6 +6230,38 @@
         }
 
         const request = payload => window.speedometerWebFeatures.share(payload);
+        const cameraStatus = el('liveCameraStatus');
+        const stopCameraButton = el('stopLiveCamera');
+        const cameraVideo = el('liveCamera');
+        const cameraSpeed = el('liveCameraSpeed');
+        let camera;
+        function showCameraSpeed() {
+          const speed = session?.snapshot?.readings.speed;
+          cameraSpeed.hidden = cameraVideo.hidden || !speed;
+          cameraSpeed.textContent = speed || '';
+        }
+        new MutationObserver(showCameraSpeed).observe(cameraVideo, { attributes:true, attributeFilter:['hidden'] });
+        function stopCamera() {
+          camera?.stop();
+          camera = null;
+          cameraStatus.textContent = '';
+          stopCameraButton.hidden = true;
+        }
+        function startCamera() {
+          if (!session) return;
+          if (!window.RTCPeerConnection || (session.role === 'sender' && !navigator.mediaDevices?.getUserMedia)) {
+            cameraStatus.textContent = 'This browser does not support live camera sharing.';
+            return;
+          }
+          camera ??= window.speedometerWebFeatures.cameraSession(session, cameraVideo, cameraStatus);
+          stopCameraButton.hidden = false;
+          camera.start();
+        }
+        el('shareCamera').addEventListener('click', startCamera);
+        el('watchCamera').addEventListener('click', startCamera);
+        stopCameraButton.addEventListener('click', stopCamera);
+        window.addEventListener('pagehide', stopCamera);
+        document.addEventListener('visibilitychange', () => { if (document.hidden) stopCamera(); });
 
         function showValues(readings) {
           values.replaceChildren();
@@ -6263,6 +6303,7 @@
         }
 
         function endSession(message) {
+          stopCamera();
           clearTimeout(freshnessTimer);
           if (remoteDashboard) {
             remoteDashboard = remoteSpeedKmh = null;
@@ -6282,6 +6323,7 @@
           const fresh = result.readings && result.ageMs < 5000;
           if (session?.role !== "viewer") return;
           session.snapshot = fresh ? { readings: result.readings, receivedAt: Date.now() - result.ageMs } : null;
+          showCameraSpeed();
           link.disabled = Boolean(remoteDashboard) || !(result.readings && Object.hasOwn(result.readings, "speed"));
           setRemoteSpeed(fresh ? result.readings : null, result.ageMs);
           showValues(fresh ? result.readings : null);
@@ -6323,6 +6365,7 @@
         });
         el('closeSharing').addEventListener('click', () => panel.close());
         panel.addEventListener('close', () => {
+          stopCamera();
           if (session?.role === 'viewer' && !remoteDashboard) endSession('');
         });
         el('startSharing').addEventListener('click', async () => {

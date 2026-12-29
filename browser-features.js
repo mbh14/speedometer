@@ -178,5 +178,122 @@
       return { status: result.status || response.status, ...result };
     } catch { return { status:0, error:'Sharing connection unavailable.' }; }
   }
-  window.speedometerWebFeatures = { route, video, place, share, live: Boolean(relay) };
+  function cameraSession(session, video, status) {
+    let peer;
+    let stream;
+    let started = false;
+    let timer;
+    const sender = session.role === 'sender';
+    const credentials = { code: session.code, token: session.token };
+    const signal = async (action, data = {}) => {
+      const result = await share({ ...credentials, action, ...data });
+      if (result.status !== 200) throw Error(result.error || 'Camera sharing is unavailable.');
+      return result;
+    };
+    const stop = () => {
+      clearTimeout(timer);
+      peer?.close();
+      peer = null;
+      stream?.getTracks().forEach(track => track.stop());
+      stream = null;
+      video.srcObject = null;
+      video.hidden = true;
+      if (sender && started) share({ ...credentials, action:'videoStop' });
+      started = false;
+    };
+    const fail = error => {
+      stop();
+      status.textContent = error.message;
+    };
+    const negotiate = async (active, type) => {
+      await active.setLocalDescription(type === 'offer' ? await active.createOffer() : await active.createAnswer());
+      if (active.iceGatheringState !== 'complete') {
+        await new Promise(resolve => {
+          const check = () => {
+            if (active.iceGatheringState === 'complete') finish();
+          };
+          const finish = () => {
+            clearTimeout(deadline);
+            active.removeEventListener('icegatheringstatechange', check);
+            resolve();
+          };
+          const deadline = setTimeout(finish, 4500);
+          active.addEventListener('icegatheringstatechange', check);
+          check();
+        });
+      }
+      if (peer !== active) return;
+      return active.localDescription.sdp;
+    };
+    async function start() {
+      if (peer) return;
+      const active = new RTCPeerConnection({ iceServers:[{ urls:'stun:stun.l.google.com:19302' }] });
+      peer = active;
+      try {
+        active.onconnectionstatechange = () => {
+          if (peer !== active) return;
+          if (active.connectionState === 'connected') {
+            clearTimeout(timer);
+            status.textContent = sender ? 'Camera is live.' : 'Live camera';
+          }
+          if (active.connectionState === 'failed') fail(Error('Could not connect the camera across these networks.'));
+        };
+        if (sender) {
+          status.textContent = 'Opening the rear camera…';
+          const camera = await navigator.mediaDevices.getUserMedia({
+            audio:false, video:{ facingMode:{ideal:'environment'}, width:{ideal:854}, height:{ideal:480}, frameRate:{ideal:24,max:30} }
+          });
+          if (peer !== active) {
+            camera.getTracks().forEach(track => track.stop());
+            return;
+          }
+          stream = camera;
+          video.srcObject = camera;
+          video.hidden = false;
+          stream.getVideoTracks().forEach(track => active.addTrack(track, stream));
+          const offer = await negotiate(active, 'offer');
+          if (!offer) return;
+          started = true;
+          await signal('videoOffer', { offer });
+          if (peer !== active) return;
+          status.textContent = 'Camera ready. Waiting for a viewer…';
+          const check = async () => {
+            if (peer !== active) return;
+            try {
+              const { answer } = await signal('videoRead');
+              if (peer !== active) return;
+              if (!answer) {
+                timer = setTimeout(check, 1000);
+                return;
+              }
+              await active.setRemoteDescription({ type:'answer', sdp:answer });
+            } catch (error) { if (peer === active) fail(error); }
+          };
+          check();
+        } else {
+          status.textContent = 'Looking for the shared camera…';
+          const { offer, occupied } = await signal('videoRead');
+          if (peer !== active) return;
+          if (!offer || occupied) throw Error(occupied ? 'A viewer is already connected. Ask the sender to restart the camera.' : 'The sender has not started the camera.');
+          active.ontrack = event => {
+            if (peer !== active) return;
+            video.srcObject = event.streams[0] || new MediaStream([event.track]);
+            video.hidden = false;
+          };
+          await active.setRemoteDescription({ type:'offer', sdp:offer });
+          const answer = await negotiate(active, 'answer');
+          if (!answer) return;
+          await signal('videoAnswer', { offer, answer });
+          if (peer !== active) return;
+          if (active.connectionState !== 'connected') {
+            status.textContent = 'Connecting to the camera…';
+            timer = setTimeout(() => fail(Error('Camera connection timed out. Try putting both devices on the same Wi-Fi.')), 15000);
+          }
+        }
+      } catch (error) { if (peer === active) fail(error); }
+    }
+    return { start, stop };
+  }
+
+  window.speedometerWebFeatures = { route, video, place, share, cameraSession, live: Boolean(relay) };
 })();
