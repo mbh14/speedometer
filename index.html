@@ -6005,12 +6005,13 @@
           track = points;
           showTiles = false;
           map.replaceChildren();
-          map.hidden = points.length === 0;
+          const empty = points.length === 0;
+          map.toggleAttribute('hidden', empty);
           credit.hidden = true;
-          streetMap.hidden = map.hidden;
+          streetMap.hidden = empty;
           streetMap.textContent = 'Show street map';
-          share.disabled = map.hidden;
-          if (!map.hidden) drawGpsRoute(map, track, false);
+          share.disabled = empty;
+          if (!empty) drawGpsRoute(map, track, false);
         };
         const loadTrack = async () => {
           const id = ++trackRequest;
