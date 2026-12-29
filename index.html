@@ -5998,20 +5998,26 @@
         let checkingStatus = false;
         let track = [];
         let showTiles = false;
+        const demoRoute = 'demo-route';
+        const demoPoints = [
+          [33.70005, 73.03986], [33.70029, 73.04267], [33.70160, 73.04406],
+          [33.70318, 73.04482], [33.70472, 73.04395], [33.70544, 73.04170],
+          [33.70623, 73.03978]
+        ];
 
         const request = (action, route) => window.speedometerWebFeatures.route(action, state.vehicleId, route);
 
-        const setTrack = points => {
+        const setTrack = (points, demo = false) => {
           track = points;
-          showTiles = false;
+          showTiles = demo;
           map.replaceChildren();
           const empty = points.length === 0;
           map.toggleAttribute('hidden', empty);
-          credit.hidden = true;
+          credit.hidden = empty || !showTiles;
           streetMap.hidden = empty;
-          streetMap.textContent = 'Show street map';
-          share.disabled = empty;
-          if (!empty) drawGpsRoute(map, track, false);
+          streetMap.textContent = showTiles ? 'Hide street map' : 'Show street map';
+          share.disabled = empty || demo;
+          if (!empty) drawGpsRoute(map, track, showTiles);
         };
         const loadTrack = async () => {
           const id = ++trackRequest;
@@ -6019,6 +6025,11 @@
           setTrack([]);
           if (!route) {
             trackMessage.textContent = 'No saved routes for this vehicle.';
+            return;
+          }
+          if (route === demoRoute) {
+            setTrack(demoPoints, true);
+            trackMessage.textContent = 'Sample points in Islamabad. Green marks the start and red marks the end.';
             return;
           }
           trackMessage.textContent = 'Loading saved route…';
@@ -6045,8 +6056,11 @@
           try {
             const routes = await request('list');
             if (id !== listRequest) return;
-            list.replaceChildren(...routes.map(route => new Option(new Date(route.started).toLocaleString(), route.id)));
-            if (routes.some(route => route.id === selected)) list.value = selected;
+            list.replaceChildren(
+              ...routes.map(route => new Option(new Date(route.started).toLocaleString(), route.id)),
+              new Option('Demo route · Islamabad', demoRoute)
+            );
+            if (selected === demoRoute || routes.some(route => route.id === selected)) list.value = selected;
             await loadTrack();
           } catch (error) {
             if (id === listRequest) trackMessage.textContent = error.message;
@@ -6104,10 +6118,11 @@
           if (!document.hidden) updateStatus();
         });
         share.addEventListener('click', async () => {
+          if (share.disabled || list.value === demoRoute) return;
           share.disabled = true;
           try { await request('share', list.value); }
           catch (error) { showToast(error.message); }
-          finally { share.disabled = track.length === 0; }
+          finally { share.disabled = track.length === 0 || list.value === demoRoute; }
         });
         streetMap.addEventListener('click', () => {
           showTiles = !showTiles;
