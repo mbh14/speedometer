@@ -11,6 +11,7 @@
   const ownerFields = document.getElementById('sheetsOwnerFields');
   const ownerCodeInput = document.getElementById('sheetsOwnerCode');
   let ownerCode = '';
+  let ownerLinkSaved = false;
   const readLocal = key => {
     try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }
   };
@@ -227,6 +228,7 @@
       try { localStorage.removeItem(ownerLinkKey); } catch {}
     }
     ownerCode = '';
+    ownerLinkSaved = false;
     ownerFields.hidden = !endpoint;
     clearInterval(timer);
     timer = sheet = token = baseline = null;
@@ -266,7 +268,9 @@
         const restored = snapshot();
         remember(remote.revision, restored, !cleanBrowser && compatible && restored !== remote.data);
       }
-      status.textContent = 'Connected · Last checked ' + new Date().toLocaleTimeString();
+      status.textContent = ownerCode && !ownerLinkSaved
+        ? 'Connected for this visit. Your browser blocked saving the link.'
+        : 'Connected · Last checked ' + new Date().toLocaleTimeString();
     } catch (error) {
       if (error.code === 'UNAUTHORIZED') disconnect(error.message, true);
       else if (!token && !ownerCode) disconnect(error.message);
@@ -288,7 +292,10 @@
       status.textContent = 'Linking this browser…';
       try {
         await latest();
-        try { localStorage.setItem(ownerLinkKey, JSON.stringify({ endpoint, code })); } catch {}
+        try {
+          localStorage.setItem(ownerLinkKey, JSON.stringify({ endpoint, code }));
+          ownerLinkSaved = readLocal(ownerLinkKey)?.code === code;
+        } catch {}
         ownerCodeInput.value = '';
         beginSync();
       } catch (error) {
@@ -346,6 +353,7 @@
   const ownerLink = readLocal(ownerLinkKey);
   if (endpoint && ownerLink?.endpoint === endpoint && /^[A-Za-z0-9_-]{32,128}$/.test(ownerLink.code)) {
     ownerCode = ownerLink.code;
+    ownerLinkSaved = true;
     sheet = {};
     beginSync();
     status.textContent = 'Restoring saved dashboard…';
