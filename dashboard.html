@@ -915,8 +915,6 @@
     #videoFields label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
     #videoPanel .video-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
     #videoSavedFiles { width: 100%; }
-    .feature-menu-btn:not([hidden]) { display: flex; align-items: center; gap: 10px; text-align: left; }
-    .feature-menu-btn svg { flex: none; width: 20px; height: 20px; color: var(--led); }
     #currentLocationLabel { margin-top: 1px; font-size: 9px; letter-spacing: .04em; white-space: nowrap; }
     #currentLocationValue {
       display: -webkit-box;
@@ -1162,7 +1160,7 @@
       box-shadow: inset 0 1px #ffffff22, inset 0 -1px #0008, 0 2px 4px #0008;
     }
     body.night .drawer .settings-section { --section-accent: var(--led) !important; background:linear-gradient(#382e27,#221c18); }
-    .drawer .settings-section > summary {
+    .drawer .settings-section > :is(summary, .settings-launch) {
       display:flex;
       align-items:center;
       gap:10px;
@@ -1175,8 +1173,8 @@
       line-height:1.25;
       text-shadow: 0 1px 2px #000a;
     }
-    .drawer .settings-section > summary::-webkit-details-marker { display:none; }
-    .drawer .settings-section > summary::before {
+    .drawer .settings-section > :is(summary, .settings-launch)::-webkit-details-marker { display:none; }
+    .drawer .settings-section > :is(summary, .settings-launch)::before {
       content:'';
       flex:0 0 4px;
       height:17px;
@@ -1184,7 +1182,7 @@
       background:var(--section-accent);
       box-shadow:0 0 7px color-mix(in srgb,var(--section-accent),transparent 65%), inset 0 1px #fffa;
     }
-    .drawer .settings-section > summary::after {
+    .drawer .settings-section > :is(summary, .settings-launch)::after {
       content:'';
       flex:0 0 7px;
       height:7px;
@@ -1217,7 +1215,7 @@
     .drawer :is(summary,button,input):focus-visible { outline:2px solid var(--section-accent,#8dd9eb); outline-offset:-3px; }
     @media (max-width:360px) {
       .drawer { padding-left:9px; padding-right:9px; gap:6px; }
-      .drawer .settings-section > summary { font-size:13px; gap:8px; }
+      .drawer .settings-section > :is(summary, .settings-launch) { font-size:13px; gap:8px; }
     }
 
     .help-search-label { display:block; font-size:13px; font-weight:700; margin:14px 0 6px; }
@@ -1327,7 +1325,7 @@
     .drawer .close-btn { width:40px; height:40px; }
     .drawer .settings-section { border-radius:8px; background:linear-gradient(#35495bd6,#152333c9); }
     body.night .drawer .settings-section { background:linear-gradient(#483a2fd9,#211a17d0); }
-    .drawer .settings-section > summary { padding:6px 8px; gap:7px; font-size:13px; }
+    .drawer .settings-section > :is(summary, .settings-launch) { padding:6px 8px; gap:7px; font-size:13px; }
     .drawer .settings-section-body { padding:8px; background:color-mix(in srgb,var(--settings-well),transparent 9%); }
     @media (max-height:440px) and (orientation:landscape) {
       .drawer { top:8px; max-height:calc(100dvh - 16px); width:min(49vw,320px); }
@@ -1443,16 +1441,25 @@
       background: linear-gradient(155deg, #283b51, #192738);
       box-shadow: inset 0 1px #ffffff13, 0 2px 5px #0004;
     }
-    .drawer .settings-section > summary {
+    .drawer .settings-section > :is(summary, .settings-launch) {
       min-height: 45px;
       padding: 4px 9px;
       gap: 8px;
     }
-    .drawer .settings-section > summary::before { display: none; }
+    .drawer .settings-section > :is(summary, .settings-launch)::before { display: none; }
     .drawer .settings-section[open] > summary {
       background: #ffffff0a;
       border-radius: 8px 8px 0 0;
     }
+    .drawer .settings-launch {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      text-align: left;
+    }
+    .drawer .settings-launch::after { transform: rotate(-45deg); }
+    .drawer .settings-section[hidden] { display: none; }
     .setting-icon {
       flex: 0 0 28px;
       height: 28px;
@@ -2396,14 +2403,18 @@
       </div>
       </div>
     </details>
-    <button id="openVideoPanel" class="action-btn feature-menu-btn" type="button" aria-haspopup="dialog" hidden>
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg>
-      <span>Video recording</span>
-    </button>
-    <button id="openLiveSharing" class="action-btn feature-menu-btn" type="button" aria-haspopup="dialog" hidden>
-      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4 0a6 6 0 0 0 0-8.4M4.9 4.9a10 10 0 0 0 0 14.2m14.2 0a10 10 0 0 0 0-14.2"/></svg>
-      <span>Live sharing</span>
-    </button>
+    <div class="control-card settings-section" style="--section-accent:#f2bd72" hidden>
+      <button id="openVideoPanel" class="settings-launch" type="button" aria-haspopup="dialog">
+        <span class="setting-icon" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg></span>
+        <span class="setting-caption"><strong>Video recording</strong><small>Camera &amp; speed overlay</small></span>
+      </button>
+    </div>
+    <div class="control-card settings-section" style="--section-accent:#7ad3af" hidden>
+      <button id="openLiveSharing" class="settings-launch" type="button" aria-haspopup="dialog">
+        <span class="setting-icon" aria-hidden="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4 0a6 6 0 0 0 0-8.4M4.9 4.9a10 10 0 0 0 0 14.2m14.2 0a10 10 0 0 0 0-14.2"/></svg></span>
+        <span class="setting-caption"><strong>Live sharing</strong><small>Broadcast readings</small></span>
+      </button>
+    </div>
     <details class="control-card settings-section" id="sheetsBackup" name="dashboard-settings" style="--section-accent:#7ad3af" hidden>
       <summary><span class="setting-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M4 14h16M11 9v11"/></svg></span><span class="setting-caption"><strong>Sheets sync</strong><small>Back up trips &amp; settings</small></span></summary>
       <div class="settings-section-body">
@@ -6227,7 +6238,7 @@
 
         function updatePanel(message = '') {
           const sender = session?.role === 'sender';
-          menu.querySelector('span').textContent = sender ? 'Live sharing · broadcasting' : 'Live sharing';
+          menu.querySelector('small').textContent = sender ? 'Broadcasting' : 'Broadcast readings';
           dashboardMenu.dataset.broadcasting = String(sender);
           dashboardMenu.setAttribute('aria-label', sender ? 'Open settings, broadcasting live readings' : 'Open settings');
           setup.hidden = Boolean(session);
@@ -6387,7 +6398,7 @@
         });
         el('leaveSharing').addEventListener('click', () => endSession('Left session.'));
         el('sharingNetwork').textContent = 'Pair using the code shown on the sending device.';
-        menu.hidden = false;
+        menu.parentElement.hidden = false;
       }
 
       function paintRecordingFrame(canvas, video, fields, readings) {
@@ -6715,7 +6726,7 @@
           catch (error) { status.textContent = error.message; }
           finally { updateFileActions(); }
         });
-        launch.hidden = false;
+        launch.parentElement.hidden = false;
       }
 
       el('distanceUnitBtn').addEventListener('click', () => { state.distanceUnit = state.distanceUnit === 'km' ? 'mi' : 'km'; calibrateInput.value = ''; saveState(); render(); });
