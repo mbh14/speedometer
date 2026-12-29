@@ -1954,6 +1954,8 @@
       <button id="closeRouteBtn" class="close-btn" type="button" aria-label="Close navigation">&times;</button>
     </div>
     <p class="gps-meta" id="currentLocationDetail">Current location · GPS off</p>
+    <label><input id="enablePlaceNames" type="checkbox" /> Show place names</label>
+    <p class="gps-meta" id="placeNameStatus">Place-name lookup sends your current coordinates to BigDataCloud.</p>
     <form id="routeForm">
       <label for="routeDestination">Destination</label>
       <input id="routeDestination" type="text" maxlength="200" required placeholder="Address or place" />
@@ -1972,8 +1974,7 @@
         <label for="importPrivateStops">Import saved stops (JSON)</label>
         <input id="importPrivateStops" type="file" accept=".json,application/json" />
         <button id="forgetSavedStops" class="action-btn" type="button" hidden>Remove imported stops</button>
-        <label><input id="enablePlaceNames" type="checkbox" /> Look up current place names with BigDataCloud</label>
-        <p class="gps-meta">Lookups send your current coordinates to BigDataCloud. Saved stops and the ETA code stay in this browser.</p>
+        <p class="gps-meta">Saved stops and the ETA code stay in this browser.</p>
       </details>
       <p id="routeStatus" class="gps-meta" role="status"></p>
       <span class="route-attribution" id="routeAttribution" hidden translate="no">Google Maps</span>
@@ -4837,7 +4838,7 @@
         if (id !== placeAttempt?.id || !placeAttempt.pending) return;
         placeAttempt.pending = false;
         placeAttempt.found = Boolean(label);
-        if (label && routeFixIsFresh(Date.now()) && distanceFromFix(lastRouteFix, placeAttempt) <= 350) {
+        if (label) {
           currentPlace = { ...placeAttempt, label, resolvedAt: Date.now() };
         }
         renderCurrentLocation();
@@ -4845,7 +4846,7 @@
 
       function renderCurrentLocation(now = Date.now()) {
         const fix = routeFixIsFresh(now) ? lastRouteFix : null;
-        const freshPlace = fix && currentPlace && now - currentPlace.resolvedAt < 600000 &&
+        const freshPlace = state.placeNamesEnabled && fix && currentPlace && now - currentPlace.resolvedAt < 600000 &&
           distanceFromFix(fix, currentPlace) <= 250;
         const coordinates = fix ? fix.latitude.toFixed(4) + ', ' + fix.longitude.toFixed(4) : '';
         const label = freshPlace ? currentPlace.label : coordinates ||
@@ -4855,6 +4856,14 @@
         const detail = 'Current location · ' + label + (freshPlace ? ' (' + coordinates + ')' : '');
         if (el('currentLocationDetail').textContent !== detail) el('currentLocationDetail').textContent = detail;
         value.title = label;
+        const status = !state.placeNamesEnabled ? 'Place-name lookup sends your current coordinates to BigDataCloud.'
+          : freshPlace ? 'Place name found.'
+          : !fix ? 'Waiting for a GPS fix to look up the place name.'
+          : placeAttempt?.pending ? 'Looking up the place name…'
+          : placeAttempt && !placeAttempt.found ? 'No place name returned yet. GPS coordinates are shown while lookup retries.'
+          : 'Looking up the place name…';
+        const statusNode = el('placeNameStatus');
+        if (statusNode.textContent !== status) statusNode.textContent = status;
         if (!fix || !window.speedometerWebFeatures || !state.placeNamesEnabled || document.hidden ||
             (state.timeEtaPlacement === 'hidden' && !el('routePanel').open)) return;
 
