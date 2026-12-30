@@ -159,15 +159,33 @@
 
   document.addEventListener('visibilitychange', () => { if (recordingRoute && document.hidden) recordingRoute.gap = true; });
   const place = async ({latitude,longitude}) => {
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+        Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return '';
     const query = new URLSearchParams({ latitude, longitude, localityLanguage:'en' });
+    // AbortSignal.timeout is unavailable in some older mobile browsers/WebViews.
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    let timer;
     try {
-      const result = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?' + query, {
-        signal:AbortSignal.timeout(10000), credentials:'omit', referrerPolicy:'no-referrer'
+      const request = (async () => {
+        const result = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?' + query, {
+          ...(controller ? {signal:controller.signal} : {}), credentials:'omit', referrerPolicy:'no-referrer'
+        });
+        if (!result.ok) throw Error('Place-name service returned HTTP ' + result.status + '.');
+        const data = await result.json();
+        return [...new Set([data.locality,data.city,data.principalSubdivision,data.countryName]
+          .filter(value => typeof value === 'string' && value.trim()).map(value => value.trim()))]
+          .slice(0,2).join(', ').slice(0,160);
+      })();
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          reject(Error('Place-name lookup timed out.'));
+          controller?.abort();
+        },10000);
       });
-      if (!result.ok) return '';
-      const data = await result.json();
-      return [...new Set([data.locality,data.city,data.principalSubdivision].filter(Boolean))].slice(0,2).join(', ').slice(0,160);
-    } catch { return ''; }
+      return await Promise.race([request,timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
   };
   const relay = document.querySelector('meta[name="speedometer-live-relay"]')?.content;
   async function share(payload) {
