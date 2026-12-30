@@ -1746,7 +1746,7 @@
   // The native WebView injects its own GPS bridge. Load web-only features
   // synchronously only when this source page is opened in a browser.
   if (!window.nativeLocation && !window.ReactNativeWebView) {
-    document.write('<script src="./browser-features.js?v=3"><\/script>');
+    document.write('<script src="./browser-features.js?v=4"><\/script>');
   }
 </script>
 </head>
@@ -1969,7 +1969,8 @@
     </div>
     <p class="gps-meta" id="currentLocationDetail">Current location · GPS off</p>
     <label><input id="enablePlaceNames" type="checkbox" /> Show place names</label>
-    <p class="gps-meta" id="placeNameStatus">Enable Show place names to send your GPS coordinates to BigDataCloud and display the nearby locality.</p>
+    <p class="gps-meta" id="placeNameStatus">Enable Show place names to send GPS coordinates to BigDataCloud. In Pakistan the web app also checks a local map of named settlements.</p>
+    <p class="gps-meta" id="localPlaceCredit" hidden>Nearby names: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a> (ODbL); districts: <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener noreferrer">geoBoundaries</a>. Nearby names are estimates, not exact boundaries.</p>
     <form id="routeForm">
       <label for="routeDestination">Destination</label>
       <input id="routeDestination" type="text" maxlength="200" required placeholder="Address or place" />
@@ -4866,13 +4867,13 @@
       let placeRequestId = 0;
       const distanceFromFix = (a, b) => haversineMeters(a.latitude, a.longitude, b.latitude, b.longitude);
 
-      window.receiveCurrentPlace = (id, label, error = '') => {
+      window.receiveCurrentPlace = (id, label, error = '', approximate = false) => {
         if (id !== placeAttempt?.id || !placeAttempt.pending) return;
         placeAttempt.pending = false;
         placeAttempt.found = Boolean(label);
         placeAttempt.error = error;
         if (label) {
-          currentPlace = { ...placeAttempt, label, resolvedAt: Date.now() };
+          currentPlace = { ...placeAttempt, label, approximate, resolvedAt: Date.now() };
         }
         renderCurrentLocation();
       };
@@ -4889,18 +4890,20 @@
           (watchId === null ? 'GPS off' : 'Waiting for GPS');
         const value = el('currentLocationValue');
         if (value.textContent !== label) value.textContent = label;
-        const locationHeading = fix && !liveFix ? 'Last known location' : 'Current location';
+        const locationHeading = fix && !liveFix ? 'Last known location' : freshPlace && currentPlace.approximate ? 'Nearby location' : 'Current location';
         if (el('currentLocationLabel').textContent !== locationHeading) el('currentLocationLabel').textContent = locationHeading;
         const detail = locationHeading + ' · ' + label + (freshPlace ? ' (' + coordinates + ')' : '');
         if (el('currentLocationDetail').textContent !== detail) el('currentLocationDetail').textContent = detail;
         value.title = label;
-        const status = !state.placeNamesEnabled ? 'Enable Show place names to send your GPS coordinates to BigDataCloud and display the nearby locality.'
-          : freshPlace ? (liveFix ? 'Place name found.' : 'Last known place; waiting for a fresh GPS fix.')
+        const status = !state.placeNamesEnabled ? 'Enable Show place names to send GPS coordinates to BigDataCloud. In Pakistan the web app also checks a local map of named settlements.'
+          : freshPlace ? (currentPlace.approximate ? (liveFix ? 'Nearby mapped locality (estimate).' : 'Last known nearby locality; waiting for a fresh GPS fix.') : (liveFix ? 'Place name found.' : 'Last known place; waiting for a fresh GPS fix.'))
           : !window.speedometerWebFeatures?.place ? 'Place-name lookup is unavailable in this view.'
           : !liveFix ? 'Waiting for a GPS fix to look up the place name.'
           : placeAttempt?.pending ? 'Looking up the place name…'
           : placeAttempt && !placeAttempt.found ? (placeAttempt.error || 'No place name returned yet.') + ' GPS coordinates are shown while lookup retries.'
           : 'Looking up the place name…';
+        const credit = el('localPlaceCredit');
+        if (credit) credit.hidden = !(freshPlace && currentPlace.approximate);
         const statusNode = el('placeNameStatus');
         if (statusNode.textContent !== status) statusNode.textContent = status;
         if (!liveFix || !window.speedometerWebFeatures?.place || !state.placeNamesEnabled || document.hidden ||
@@ -4913,7 +4916,9 @@
         placeAttempt = { ...fix, at: now, pending: true, found: false, id: ++placeRequestId };
         const id = placeAttempt.id;
         window.speedometerWebFeatures.place(liveFix)
-          .then(label => window.receiveCurrentPlace(id,label))
+          .then(result => typeof result === 'string'
+            ? window.receiveCurrentPlace(id,result)
+            : window.receiveCurrentPlace(id,result?.label || '', '', Boolean(result?.approximate)))
           .catch(error => window.receiveCurrentPlace(id,'',
             /^Place-name (service returned HTTP \d+|lookup timed out)\.$/.test(error?.message || '')
               ? error.message : 'Could not connect to the place-name service.'));
