@@ -1750,7 +1750,7 @@
 <meta name="speedometer-google-client-id" content="393052325211-mmgt361eaj63q739g9cfebrfb4b5985i.apps.googleusercontent.com" />
 <meta name="speedometer-sheets-sync-endpoint" content="https://script.google.com/macros/s/AKfycbwi952bYX8LUQquXdKal6VNZaOEZyEaAjpkyau5oq-kks319KGegYMrfwtAfFvtubvj/exec" />
 <meta name="speedometer-live-relay" content="https://speedometer-live-relay.mbh14-speedometer-relay.workers.dev/live" />
-<script src="./browser-features.js?v=2"></script>
+<script src="./browser-features.js?v=3"></script>
 </head>
 <body class="gps-unavailable">
   <video id="cameraPreview" playsinline muted autoplay hidden aria-hidden="true"></video>
@@ -1971,7 +1971,7 @@
     </div>
     <p class="gps-meta" id="currentLocationDetail">Current location · GPS off</p>
     <label><input id="enablePlaceNames" type="checkbox" /> Show place names</label>
-    <p class="gps-meta" id="placeNameStatus">Place-name lookup sends your current coordinates to BigDataCloud.</p>
+    <p class="gps-meta" id="placeNameStatus">Enable Show place names to send your GPS coordinates to BigDataCloud and display the nearby locality.</p>
     <form id="routeForm">
       <label for="routeDestination">Destination</label>
       <input id="routeDestination" type="text" maxlength="200" required placeholder="Address or place" />
@@ -4862,15 +4862,17 @@
         return lastRouteFix && now - lastRouteFix.timestamp < GPS_FIX_TIMEOUT_MS;
       }
 
+      let lastPlaceFix = null;
       let currentPlace = null;
       let placeAttempt = null;
       let placeRequestId = 0;
       const distanceFromFix = (a, b) => haversineMeters(a.latitude, a.longitude, b.latitude, b.longitude);
 
-      window.receiveCurrentPlace = (id, label) => {
+      window.receiveCurrentPlace = (id, label, error = '') => {
         if (id !== placeAttempt?.id || !placeAttempt.pending) return;
         placeAttempt.pending = false;
         placeAttempt.found = Boolean(label);
+        placeAttempt.error = error;
         if (label) {
           currentPlace = { ...placeAttempt, label, resolvedAt: Date.now() };
         }
@@ -4878,7 +4880,10 @@
       };
 
       function renderCurrentLocation(now = Date.now()) {
-        const fix = routeFixIsFresh(now) ? lastRouteFix : null;
+        const liveFix = routeFixIsFresh(now) ? lastRouteFix : null;
+        // Browsers may suspend callbacks while stationary. Keep a recent fix
+        // for display only, never send stale coordinates to the place service.
+        const fix = liveFix || (watchId !== null && lastPlaceFix && now - lastPlaceFix.timestamp < 60000 ? lastPlaceFix : null);
         const freshPlace = state.placeNamesEnabled && fix && currentPlace && now - currentPlace.resolvedAt < 600000 &&
           distanceFromFix(fix, currentPlace) <= 250;
         const coordinates = fix ? fix.latitude.toFixed(4) + ', ' + fix.longitude.toFixed(4) : '';
@@ -4886,18 +4891,21 @@
           (watchId === null ? 'GPS off' : 'Waiting for GPS');
         const value = el('currentLocationValue');
         if (value.textContent !== label) value.textContent = label;
-        const detail = 'Current location · ' + label + (freshPlace ? ' (' + coordinates + ')' : '');
+        const locationHeading = fix && !liveFix ? 'Last known location' : 'Current location';
+        if (el('currentLocationLabel').textContent !== locationHeading) el('currentLocationLabel').textContent = locationHeading;
+        const detail = locationHeading + ' · ' + label + (freshPlace ? ' (' + coordinates + ')' : '');
         if (el('currentLocationDetail').textContent !== detail) el('currentLocationDetail').textContent = detail;
         value.title = label;
-        const status = !state.placeNamesEnabled ? 'Place-name lookup sends your current coordinates to BigDataCloud.'
-          : freshPlace ? 'Place name found.'
-          : !fix ? 'Waiting for a GPS fix to look up the place name.'
+        const status = !state.placeNamesEnabled ? 'Enable Show place names to send your GPS coordinates to BigDataCloud and display the nearby locality.'
+          : freshPlace ? (liveFix ? 'Place name found.' : 'Last known place; waiting for a fresh GPS fix.')
+          : !window.speedometerWebFeatures?.place ? 'Place-name lookup is unavailable in this view.'
+          : !liveFix ? 'Waiting for a GPS fix to look up the place name.'
           : placeAttempt?.pending ? 'Looking up the place name…'
-          : placeAttempt && !placeAttempt.found ? 'No place name returned yet. GPS coordinates are shown while lookup retries.'
+          : placeAttempt && !placeAttempt.found ? (placeAttempt.error || 'No place name returned yet.') + ' GPS coordinates are shown while lookup retries.'
           : 'Looking up the place name…';
         const statusNode = el('placeNameStatus');
         if (statusNode.textContent !== status) statusNode.textContent = status;
-        if (!fix || !window.speedometerWebFeatures || !state.placeNamesEnabled || document.hidden ||
+        if (!liveFix || !window.speedometerWebFeatures?.place || !state.placeNamesEnabled || document.hidden ||
             (state.timeEtaPlacement === 'hidden' && !el('routePanel').open)) return;
 
         if (placeAttempt?.pending && now - placeAttempt.at < 15000) return;
@@ -4906,7 +4914,11 @@
         if (placeAttempt && now - placeAttempt.at < nextLookupIn) return;
         placeAttempt = { ...fix, at: now, pending: true, found: false, id: ++placeRequestId };
         const id = placeAttempt.id;
-        window.speedometerWebFeatures.place(fix).then(label => window.receiveCurrentPlace(id,label));
+        window.speedometerWebFeatures.place(liveFix)
+          .then(label => window.receiveCurrentPlace(id,label))
+          .catch(error => window.receiveCurrentPlace(id,'',
+            /^Place-name (service returned HTTP \d+|lookup timed out)\.$/.test(error?.message || '')
+              ? error.message : 'Could not connect to the place-name service.'));
       }
 
       function renderRoute(now = Date.now()) {
@@ -5015,6 +5027,7 @@
         loadEtaCode();
         el('enablePlaceNames').checked = state.placeNamesEnabled;
         routePanel.showModal();
+        renderCurrentLocation();
       });
       el('clockFormatBtn').addEventListener('click', () => {
         state.clockFormat = { system: '12', 12: '24', 24: 'system' }[state.clockFormat];
@@ -5067,6 +5080,9 @@
 
       function stopGPS() {
         lastRouteFix = null;
+        lastPlaceFix = null;
+        currentPlace = null;
+        placeAttempt = null;
         if (walkingMotion) syncWalkingMotion(false);
         currentElevation = null;
         showBearing(null);
@@ -5189,6 +5205,8 @@
               (!Number.isFinite(altitudeAccuracy) || (altitudeAccuracy >= 0 && altitudeAccuracy <= 30)) ? altitude : null;
             scheduleGpsLoss();
             lastRouteFix = { latitude, longitude, timestamp: pos.timestamp };
+            lastPlaceFix = lastRouteFix;
+            renderCurrentLocation();
             refreshRoute();
 
             const elapsed = previousTripSample === null ? 0 : (pos.timestamp - previousTripSample) / 1000;
