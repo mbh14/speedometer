@@ -8,7 +8,7 @@ if (sheetsEndpoint && !/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]
   throw Error("Invalid Speedometer Sheets Apps Script URL");
 }
 if (clientId && !/^[a-zA-Z0-9.-]+\.apps\.googleusercontent\.com$/.test(clientId)) throw Error("Invalid Google Web OAuth client ID");
-const browserScript = '<script src="./browser-features.js?v=3"></script>';
+const browserScript = '<script src="./browser-features.js?v=4"></script>';
 const html = dashboardSource().replace(/<script>\s*\/\/ The native WebView injects its own GPS bridge\.[\s\S]*?<\/script>\n/, '').replace('<title>Analog Speedometer &amp; Odometer</title>', '<title>Speedometer</title>\n  <meta name="theme-color" content="#070909" />\n  <link rel="icon" type="image/png" href="./assets/speedometer-favicon.png" />\n  <link rel="apple-touch-icon" href="./assets/speedometer-icon.png" />\n  <link rel="manifest" href="./manifest.webmanifest" />');
 fs.writeFileSync(process.env.SPEEDOMETER_INCLUDE_SAVED_STOPS === '1' ? 'index.local.html' : 'index.html', html
   .replace('</head>', '<meta name="speedometer-google-client-id" content="' + clientId + '" />\n<meta name="speedometer-sheets-sync-endpoint" content="' + sheetsEndpoint + '" />\n<meta name="speedometer-live-relay" content="' + relayEndpoint + '" />\n' + browserScript + '\n</head>')
