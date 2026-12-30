@@ -158,34 +158,122 @@
   }
 
   document.addEventListener('visibilitychange', () => { if (recordingRoute && document.hidden) recordingRoute.gap = true; });
-  const place = async ({latitude,longitude}) => {
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
-        Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return '';
-    const query = new URLSearchParams({ latitude, longitude, localityLanguage:'en' });
-    // AbortSignal.timeout is unavailable in some older mobile browsers/WebViews.
+  // A local, ODbL-licensed index of named Pakistani settlements. Fetching
+  // the same static files for every user avoids disclosing GPS to a new API.
+  const pkRadii = [1800, 1500, 1500, 650, 750, 400, 400];
+  let pkIndexPromise = null;
+  let pkFailedAt = -Infinity;
+  const pkCell = (lat,lon) => Math.floor(lat * 20) + ',' + Math.floor(lon * 20);
+  const withPlaceDeadline = async (run, ms) => {
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     let timer;
     try {
-      const request = (async () => {
-        const result = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?' + query, {
-          ...(controller ? {signal:controller.signal} : {}), credentials:'omit', referrerPolicy:'no-referrer'
-        });
-        if (!result.ok) throw Error('Place-name service returned HTTP ' + result.status + '.');
-        const data = await result.json();
-        return [...new Set([data.locality,data.city,data.principalSubdivision,data.countryName]
-          .filter(value => typeof value === 'string' && value.trim()).map(value => value.trim()))]
-          .slice(0,2).join(', ').slice(0,160);
-      })();
-      const timeout = new Promise((_, reject) => {
-        timer = setTimeout(() => {
-          reject(Error('Place-name lookup timed out.'));
-          controller?.abort();
-        },10000);
-      });
-      return await Promise.race([request,timeout]);
-    } finally {
-      clearTimeout(timer);
+      return await Promise.race([
+        run(controller ? {signal:controller.signal} : {}),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => {
+            reject(Error('Place-name lookup timed out.'));
+            controller?.abort();
+          },ms);
+        })
+      ]);
+    } finally { clearTimeout(timer); }
+  };
+  function pakistanIndex() {
+    if (pkIndexPromise) return pkIndexPromise;
+    if (Date.now() - pkFailedAt < 60000) return Promise.resolve(null);
+    pkIndexPromise = withPlaceDeadline(async options => {
+      const parts = await Promise.all(Array.from({length:6},(_,i) =>
+        fetch('./place-data/pk-' + (i + 1) + '.json',{...options,credentials:'omit'})
+          .then(response => { if (!response.ok) throw Error('Local place index unavailable.'); return response.json(); })));
+      const cells = new Map();
+      for (const part of parts) {
+        if (!Array.isArray(part.places) || !Array.isArray(part.districts)) throw Error('Invalid place index.');
+        for (const [latE5,lonE5,name,kind,districtId] of part.places) {
+          const lat = latE5 / 100000, lon = lonE5 / 100000;
+          if (!Number.isFinite(lat) || !Number.isFinite(lon) || typeof name !== 'string' || !pkRadii[kind]) continue;
+          const key = pkCell(lat,lon);
+          if (!cells.has(key)) cells.set(key,[]);
+          cells.get(key).push({lat,lon,name,kind,district:part.districts[districtId] || ''});
+        }
+      }
+      return cells;
+    },12000).catch(() => {
+      pkFailedAt = Date.now();
+      pkIndexPromise = null;
+      return null;
+    });
+    return pkIndexPromise;
+  }
+  async function nearbyPakistanPlace({latitude,longitude}) {
+    if (latitude < 23.5 || latitude > 37.5 || longitude < 60 || longitude > 79) return null;
+    const cells = await pakistanIndex();
+    if (!cells) return null;
+    const a = Math.floor(latitude * 20), b = Math.floor(longitude * 20);
+    let nearest = null, nearestDistance = Infinity;
+    for (let y = a - 1; y <= a + 1; y++) {
+      for (let x = b - 1; x <= b + 1; x++) {
+        for (const candidate of cells.get(y + ',' + x) || []) {
+          const distance = coordinateDistance([latitude,longitude],[candidate.lat,candidate.lon]);
+          if (distance <= pkRadii[candidate.kind] && distance < nearestDistance) {
+            nearest = candidate; nearestDistance = distance;
+          }
+        }
+      }
     }
+    return nearest;
+  }
+  const names = values => [...new Set(values.filter(value => typeof value === 'string' && value.trim())
+    .map(value => value.trim()))].slice(0,2).join(', ').slice(0,160);
+  const placeRows = data => [
+    ...(Array.isArray(data?.localityInfo?.administrative) ? data.localityInfo.administrative : []),
+    ...(Array.isArray(data?.localityInfo?.informative) ? data.localityInfo.informative : [])
+  ];
+  const cleanDistrict = name => typeof name === 'string' ? name.replace(/\s+District$/i,'').trim() : '';
+  function districtFor(data) {
+    const rows = placeRows(data);
+    const row = rows.find(item => typeof item?.name === 'string' && /\bDistrict$/i.test(item.name))
+      || rows.find(item => item?.adminLevel === 6 && typeof item.name === 'string');
+    return cleanDistrict(row?.name);
+  }
+  function broadPlace(data) {
+    if (!data) return '';
+    // Prefer explicitly classified local settlements, not administrative or
+    // informational entries such as time zones or statistical regions.
+    const rows = placeRows(data).filter(row => typeof row?.name === 'string' &&
+      /^(village|hamlet|suburb|neighbou?rhood|quarter|locality)$/i.test(String(row.description || '').trim()));
+    const local = rows.sort((a,b) => Number(b.order || 0) - Number(a.order || 0))[0]?.name;
+    const primary = local || data.locality || data.city;
+    return names([primary, data.countryCode === 'PK' ? districtFor(data) : '',data.city,
+      data.principalSubdivision,data.countryName]);
+  }
+  async function requestBroadPlace({latitude,longitude}) {
+    const query = new URLSearchParams({ latitude, longitude, localityLanguage:'en' });
+    return withPlaceDeadline(async options => {
+      const result = await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?' + query, {
+        ...options, credentials:'omit', referrerPolicy:'no-referrer'
+      });
+      if (!result.ok) throw Error('Place-name service returned HTTP ' + result.status + '.');
+      return result.json();
+    },10000);
+  }
+  const place = async ({latitude,longitude}) => {
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+        Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return '';
+    const fix = {latitude,longitude};
+    const [local,remote] = await Promise.all([
+      nearbyPakistanPlace(fix),
+      requestBroadPlace(fix).then(data => ({data}),error => ({error}))
+    ]);
+    const data = remote.data;
+    // A point is not a boundary: present it explicitly as a nearby mapped
+    // locality, and avoid applying Pakistani names across the national border.
+    if (local && (data?.countryCode === 'PK' || (!data?.countryCode && local.district))) {
+      return {label:names([local.name,districtFor(data),local.district,data?.city,data?.principalSubdivision]),
+        approximate:true};
+    }
+    if (remote.error) throw remote.error;
+    return broadPlace(data);
   };
   const relay = document.querySelector('meta[name="speedometer-live-relay"]')?.content;
   async function share(payload) {
